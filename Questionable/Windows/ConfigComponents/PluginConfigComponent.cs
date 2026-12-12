@@ -93,6 +93,15 @@ internal sealed class PluginConfigComponent
             }
         }.AsReadOnly();
 
+    // accepted in place of BossMod, it serves the same IPC
+    private static PluginInfo BossModRebornPlugin =>
+        new("BossMod Reborn",
+            "BossModReborn",
+            _L("Automates all kinds of combat and interaction in overworld and duty content"),
+            new("https://github.com/FFXIV-CombatReborn/BossmodReborn"),
+            new("https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json"),
+            "/bmr");
+
     private static IReadOnlyList<PluginInfo> RequiredPlugins =>
     [
         new("vnavmesh",
@@ -323,8 +332,8 @@ internal sealed class PluginConfigComponent
     {
         ImGui.Spacing();
 
-        PluginInfo plugin = CombatPlugins[combatModule];
-        using (ImRaii.PushId("plugin_" + plugin.DisplayName))
+        PluginInfo plugin = GetCombatPlugin(combatModule);
+        using (ImRaii.PushId("plugin_" + CombatPlugins[combatModule].DisplayName))
         {
             IExposedPlugin? installedPlugin = FindInstalledPlugin(plugin, requireLoaded: false);
             bool isLoaded = installedPlugin is { IsLoaded: true };
@@ -456,7 +465,7 @@ internal sealed class PluginConfigComponent
 
         ECombatModule combatModule = _configuration.General.CombatModule;
         if (combatModule != ECombatModule.None)
-            await TryInstallIfMissingAsync(CombatPlugins[combatModule]).ConfigureAwait(false);
+            await TryInstallIfMissingAsync(GetCombatPlugin(combatModule)).ConfigureAwait(false);
     }
 
     private async Task TryInstallIfMissingAsync(PluginInfo plugin)
@@ -481,7 +490,25 @@ internal sealed class PluginConfigComponent
     {
         ECombatModule combatModule = _configuration.General.CombatModule;
         return combatModule == ECombatModule.None
-               || FindInstalledPlugin(CombatPlugins[combatModule], requireLoaded: true) != null;
+               || FindInstalledPlugin(GetCombatPlugin(combatModule), requireLoaded: true) != null;
+    }
+
+    // BossMod Reborn stands in for BossMod when it is the one loaded, or when BossMod itself isn't installed
+    private PluginInfo GetCombatPlugin(ECombatModule combatModule)
+    {
+        PluginInfo plugin = CombatPlugins[combatModule];
+        if (combatModule != ECombatModule.BossMod)
+            return plugin;
+
+        IExposedPlugin? reborn = FindInstalledPlugin(BossModRebornPlugin, requireLoaded: false);
+        if (reborn == null)
+            return plugin;
+
+        IExposedPlugin? bossMod = FindInstalledPlugin(plugin, requireLoaded: false);
+        if (bossMod == null || (reborn.IsLoaded && !bossMod.IsLoaded))
+            return BossModRebornPlugin;
+
+        return plugin;
     }
 
     private void DrawInstallAllRequiredButton()

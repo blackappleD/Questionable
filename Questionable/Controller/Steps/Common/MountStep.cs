@@ -1,5 +1,6 @@
 ﻿using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 namespace Questionable.Controller.Steps.Common;
 
@@ -153,11 +154,16 @@ internal static class MountStep
         WhenOutOfCombat
     }
 
-    internal sealed record UnmountTask : ITask
+    /// <param name="BeforeInteraction">
+    ///     Unmounting ahead of an interaction: interacting while (un)mounting fails with "unable to execute command
+    ///     while casting" and the interaction is lost. Since the game would dismount on its own anyway, this is
+    ///     best-effort — skipped if dismounting isn't possible right now (e.g. quest mounts), and given up after a while.
+    /// </param>
+    internal sealed record UnmountTask(bool BeforeInteraction = false) : ITask
     {
         public bool ShouldRedoOnInterrupt() => true;
 
-        public override string ToString() => "Unmount";
+        public override string ToString() => BeforeInteraction ? "Unmount(before interaction)" : "Unmount";
     }
 
     internal sealed class UnmountExecutor
@@ -169,14 +175,27 @@ internal static class MountStep
         : TaskExecutor<UnmountTask>
     {
         private DateTime _continueAt = DateTime.MinValue;
+        private DateTime _giveUpAt = DateTime.MaxValue;
         private bool _unmountTriggered;
 
-        protected override bool Start()
+        protected override unsafe bool Start()
         {
             if (!condition[ConditionFlag.Mounted])
                 return false;
 
-            logger.LogInformation("Step explicitly wants no mount, trying to unmount...");
+            if (Task.BeforeInteraction)
+            {
+                if (ActionManager.Instance()->GetActionStatus(ActionType.GeneralAction, 23) != 0)
+                {
+                    logger.LogInformation("Can't unmount right now, interacting while mounted");
+                    return false;
+                }
+
+                logger.LogInformation("Unmounting before interaction...");
+                _giveUpAt = DateTime.Now.AddSeconds(10);
+            }
+            else
+                logger.LogInformation("Step explicitly wants no mount, trying to unmount...");
             if (condition[ConditionFlag.InFlight])
             {
                 gameFunctions.Unmount();
@@ -193,6 +212,12 @@ internal static class MountStep
         {
             if (_continueAt >= DateTime.Now)
                 return ETaskResult.StillRunning;
+
+            if (DateTime.Now > _giveUpAt)
+            {
+                logger.LogWarning("Unable to unmount before interaction, continuing anyway");
+                return ETaskResult.TaskComplete;
+            }
 
             if (IsUnmounting())
                 return ETaskResult.StillRunning;

@@ -76,6 +76,10 @@ internal static class ServiceCollectionExtensions
             UpdateGearset.UpdateGearsetExecutor>();
         serviceCollection.AddTaskExecutor<MountStep.MountTask, MountStep.MountExecutor>();
         serviceCollection.AddTaskExecutor<MountStep.UnmountTask, MountStep.UnmountExecutor>();
+        serviceCollection.AddTaskExecutor<Repair.SelfRepairTask, Repair.SelfRepairExecutor>();
+        serviceCollection.AddTaskExecutor<Repair.PlanNpcRepairTask, Repair.PlanNpcRepairExecutor>();
+        serviceCollection.AddTaskExecutor<Repair.NpcRepairTask, Repair.NpcRepairExecutor>();
+        serviceCollection.AddTaskExecutor<Repair.ResumeStepTask, Repair.ResumeStepExecutor>();
 
         // task factories
         serviceCollection

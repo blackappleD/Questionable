@@ -825,19 +825,32 @@ internal sealed partial class ActiveQuestComponent
         }
     }
 
-    public void DrawTitleBarPill(string windowTitle)
+    public void DrawStatusPill(string windowTitle)
+    {
+        (string text, Vector4 color) = GetStatusPill();
+
+        // A docked window has no title bar of its own; its top edge is the dock node's tab bar.
+        if (ImGui.IsWindowDocked())
+            QstWidgets.StatusPill(text, color);
+        else
+            QstWidgets.TitleBarPill(text, color, windowTitle, alignCenter: configuration.General.TitleBarPillCenter);
+    }
+
+    private (string Text, Vector4 Color) GetStatusPill()
     {
         if (combatController.IsRunning)
-            QstWidgets.TitleBarPill(_L("Combat"), QstTheme.Accent, windowTitle, alignCenter: configuration.General.TitleBarPillCenter);
-        else if (questController.IsRunning
-                 && (questController.StopAfterCurrentQuest
-                     || questController.StopAfterAcceptingNextQuest
-                     || questController.StopBeforeTeleport))
-            QstWidgets.TitleBarPill(_L("Stopping"), QstTheme.Amber, windowTitle, alignCenter: configuration.General.TitleBarPillCenter);
-        else if (questController.IsRunning)
-            QstWidgets.TitleBarPill(_L("Running"), QstTheme.Success, windowTitle, alignCenter: configuration.General.TitleBarPillCenter);
-        else
-            QstWidgets.TitleBarPill(_L("Idle"), QstTheme.TextMuted, windowTitle, alignCenter: configuration.General.TitleBarPillCenter);
+            return (_L("Combat"), QstTheme.Accent);
+
+        if (questController.IsRunning
+            && (questController.StopAfterCurrentQuest
+                || questController.StopAfterAcceptingNextQuest
+                || questController.StopBeforeTeleport))
+            return (_L("Stopping"), QstTheme.Amber);
+
+        if (questController.IsRunning)
+            return (_L("Running"), QstTheme.Success);
+
+        return (_L("Idle"), QstTheme.TextMuted);
     }
 
     private static float CalculateQuestProgress(QuestController.QuestProgress progress)

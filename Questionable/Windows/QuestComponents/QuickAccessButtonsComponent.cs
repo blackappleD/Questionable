@@ -112,7 +112,7 @@ internal sealed class QuickAccessButtonsComponent
 
     internal void DrawClearVBMMapsButton(bool showLabel = false)
     {
-        bool isNavmeshAvailable = commandManager.Commands.ContainsKey("/vbm");
+        bool isNavmeshAvailable = commandManager.Commands.ContainsKey("/vbm") || commandManager.Commands.ContainsKey("/bmr");
         string tooltip = isNavmeshAvailable
             ? _L("Clear BossMod obstacle maps to fix pathfinding issues. Hold CTRL to enable this button")
             : _L("VBM is not available. Please install it first.");

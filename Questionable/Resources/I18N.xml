@@ -2631,6 +2631,22 @@
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Open quest window on login</Key>
+    <Value lang="en">Open quest window on login</Value>
+    <Value lang="zh-cn">登录时打开插件界面</Value>
+    <Value lang="ja-jp">ログイン時にクエストウィンドウを開く</Value>
+    <Value lang="zh-tw">登入時開啟插件介面</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Only opens the quest window after logging in, questing is not started automatically</Key>
+    <Value lang="en">Only opens the quest window after logging in, questing is not started automatically</Value>
+    <Value lang="zh-cn">登录后只自动打开插件界面，不会自动开始任务</Value>
+    <Value lang="ja-jp">ログイン後にクエストウィンドウを開くだけで、クエストは自動で開始しません</Value>
+    <Value lang="zh-tw">登入後只自動開啟插件介面，不會自動開始任務</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
     <Key>Hide quest window in all instanced duties</Key>
     <Value lang="en">Hide quest window in all instanced duties</Value>
     <Value lang="zh-cn">在所有副本中隐藏任务窗口</Value>
@@ -6506,12 +6522,12 @@
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Windows/QuestWindow.cs -->
-    <Key>Questionable is not compatible with BossMod Reborn!</Key>
-    <Value lang="en">Questionable is not compatible with BossMod Reborn!</Value>
-    <Value lang="ja-jp">QuestionableはBossMod Rebornと互換性がありません！</Value>
-    <Value lang="zh-cn">Questionable 与 BossMod Reborn 不兼容！</Value>
-    <Value lang="zh-tw">Questionable 與 BossMod Reborn 不相容！</Value>
-    <Value lang="ko">Questionable은 BossMod Reborn과 호환되지 않습니다!</Value>
+    <Key>BossMod and BossMod Reborn are both loaded, please disable one of them.</Key>
+    <Value lang="en">BossMod and BossMod Reborn are both loaded, please disable one of them.</Value>
+    <Value lang="ja-jp">BossModとBossMod Rebornが両方とも読み込まれています。どちらか一方を無効にしてください。</Value>
+    <Value lang="zh-cn">BossMod 和 BossMod Reborn 同时加载了，请禁用其中一个。</Value>
+    <Value lang="zh-tw">BossMod 和 BossMod Reborn 同時載入了，請停用其中一個。</Value>
+    <Value lang="ko">BossMod와 BossMod Reborn이 모두 로드되어 있습니다. 둘 중 하나를 비활성화하세요.</Value>
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
@@ -6524,12 +6540,12 @@
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Windows/ConfigComponents/SinglePlayerDutyConfigComponent.cs -->
-    <Key>BossMod forks (such as Reborn) are NOT COMPATIBLE with Questionable.</Key>
-    <Value lang="en">BossMod forks (such as Reborn) are NOT COMPATIBLE with Questionable.</Value>
-    <Value lang="ja-jp">BossModのフォーク（Rebornなど）はQuestionableと互換性がありません。</Value>
-    <Value lang="zh-cn">BossMod 分支版本（如 Reborn）与 Questionable 不兼容。</Value>
-    <Value lang="zh-tw">BossMod 分支版本（如 Reborn）與 Questionable 不相容。</Value>
-    <Value lang="ko">BossMod 포크 (예: Reborn)는 Questionable과 호환되지 않습니다.</Value>
+    <Key>BossMod Reborn is supported as well, but only one of BossMod and BossMod Reborn may be loaded.</Key>
+    <Value lang="en">BossMod Reborn is supported as well, but only one of BossMod and BossMod Reborn may be loaded.</Value>
+    <Value lang="ja-jp">BossMod Rebornにも対応していますが、BossModとBossMod Rebornはどちらか一方のみ読み込んでください。</Value>
+    <Value lang="zh-cn">也支持 BossMod Reborn，但 BossMod 和 BossMod Reborn 只能加载其中一个。</Value>
+    <Value lang="zh-tw">也支援 BossMod Reborn，但 BossMod 和 BossMod Reborn 只能載入其中一個。</Value>
+    <Value lang="ko">BossMod Reborn도 지원하지만, BossMod와 BossMod Reborn 중 하나만 로드해야 합니다.</Value>
   </Entry>
   <Entry>
     <!-- DEPRECATED -->
@@ -8558,5 +8574,237 @@
     <Value lang="en">There are no active event quests.</Value>
     <Value lang="zh-cn">当前没有进行中的活动任务。</Value>
     <Value lang="zh-tw">目前沒有進行中的活動任務。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Repair</Key>
+    <Value lang="en">Repair</Value>
+    <Value lang="zh-cn">修理</Value>
+    <Value lang="ja-jp">修理</Value>
+    <Value lang="zh-tw">修理</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Dark Matter first, then NPC</Key>
+    <Value lang="en">Dark Matter first, then NPC</Value>
+    <Value lang="zh-cn">优先暗物质，不行再找NPC</Value>
+    <Value lang="ja-jp">ダークマター優先、だめならNPC</Value>
+    <Value lang="zh-tw">優先暗物質，不行再找NPC</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Dark Matter only</Key>
+    <Value lang="en">Dark Matter only</Value>
+    <Value lang="zh-cn">只用暗物质</Value>
+    <Value lang="ja-jp">ダークマターのみ</Value>
+    <Value lang="zh-tw">只用暗物質</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>NPC only</Key>
+    <Value lang="en">NPC only</Value>
+    <Value lang="zh-cn">只找NPC</Value>
+    <Value lang="ja-jp">NPCのみ</Value>
+    <Value lang="zh-tw">只找NPC</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Automatically repair gear</Key>
+    <Value lang="en">Automatically repair gear</Value>
+    <Value lang="zh-cn">自动修理装备</Value>
+    <Value lang="ja-jp">装備を自動で修理する</Value>
+    <Value lang="zh-tw">自動修理裝備</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Before each quest step, repairs gear once its lowest condition drops to the threshold. Never runs inside duties or in combat.</Key>
+    <Value lang="en">Before each quest step, repairs gear once its lowest condition drops to the threshold. Never runs inside duties or in combat.</Value>
+    <Value lang="zh-cn">每个任务步骤开始前，装备最低耐久降到阈值时自动修理。副本内和战斗中不会触发。</Value>
+    <Value lang="ja-jp">各クエストステップの前に、装備の最低耐久度がしきい値以下なら修理します。コンテンツ内や戦闘中は実行しません。</Value>
+    <Value lang="zh-tw">每個任務步驟開始前，裝備最低耐久降到閾值時自動修理。副本內和戰鬥中不會觸發。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Repair threshold</Key>
+    <Value lang="en">Repair threshold</Value>
+    <Value lang="zh-cn">修理阈值</Value>
+    <Value lang="ja-jp">修理するしきい値</Value>
+    <Value lang="zh-tw">修理閾值</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Repair method</Key>
+    <Value lang="en">Repair method</Value>
+    <Value lang="zh-cn">修理方式</Value>
+    <Value lang="ja-jp">修理方法</Value>
+    <Value lang="zh-tw">修理方式</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Dark Matter repairs need the matching crafter levels and enough Dark Matter; NPC repairs teleport to the repair NPC and pay gil.</Key>
+    <Value lang="en">Dark Matter repairs need the matching crafter levels and enough Dark Matter; NPC repairs teleport to the repair NPC and pay gil.</Value>
+    <Value lang="zh-cn">暗物质自修需要对应的生产职业等级和足够的暗物质；NPC修理会传送到修理工处并花费金币。</Value>
+    <Value lang="ja-jp">ダークマターでの修理には対応するクラフターレベルとダークマターが必要です。NPC修理は修理屋へテレポしてギルを支払います。</Value>
+    <Value lang="zh-tw">暗物質自修需要對應的生產職業等級和足夠的暗物質；NPC修理會傳送到修理工處並花費金幣。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Repair NPC:</Key>
+    <Value lang="en">Repair NPC:</Value>
+    <Value lang="zh-cn">修理NPC：</Value>
+    <Value lang="ja-jp">修理NPC：</Value>
+    <Value lang="zh-tw">修理NPC：</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Grand Company mender</Key>
+    <Value lang="en">Grand Company mender</Value>
+    <Value lang="zh-cn">军队修理工</Value>
+    <Value lang="ja-jp">グランドカンパニーの修理屋</Value>
+    <Value lang="zh-tw">軍隊修理工</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Set from current target</Key>
+    <Value lang="en">Set from current target</Value>
+    <Value lang="zh-cn">设为当前目标</Value>
+    <Value lang="ja-jp">現在のターゲットに設定</Value>
+    <Value lang="zh-tw">設為目前目標</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Use Grand Company mender</Key>
+    <Value lang="en">Use Grand Company mender</Value>
+    <Value lang="zh-cn">改用军队修理工</Value>
+    <Value lang="ja-jp">グランドカンパニーの修理屋に戻す</Value>
+    <Value lang="zh-tw">改用軍隊修理工</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Target a repair NPC first.</Key>
+    <Value lang="en">Target a repair NPC first.</Value>
+    <Value lang="zh-cn">请先选中一个修理NPC。</Value>
+    <Value lang="ja-jp">先に修理NPCをターゲットしてください。</Value>
+    <Value lang="zh-tw">請先選取一個修理NPC。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Common/Repair.cs -->
+    <Key>Repairing gear (lowest condition {0}%).</Key>
+    <Value lang="en">Repairing gear (lowest condition {0}%).</Value>
+    <Value lang="zh-cn">开始修理装备（最低耐久 {0}%）。</Value>
+    <Value lang="ja-jp">装備を修理します（最低耐久度 {0}%）。</Value>
+    <Value lang="zh-tw">開始修理裝備（最低耐久 {0}%）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Common/Repair.cs -->
+    <Key>NPC repair needs a Grand Company or a custom repair NPC.</Key>
+    <Value lang="en">NPC repair needs a Grand Company or a custom repair NPC.</Value>
+    <Value lang="zh-cn">NPC修理需要已加入军队，或在设置中指定修理NPC。</Value>
+    <Value lang="ja-jp">NPC修理にはグランドカンパニーへの所属か、修理NPCの設定が必要です。</Value>
+    <Value lang="zh-tw">NPC修理需要已加入軍隊，或在設定中指定修理NPC。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Common/Repair.cs -->
+    <Key>Can't find a way to the repair NPC {0}.</Key>
+    <Value lang="en">Can't find a way to the repair NPC {0}.</Value>
+    <Value lang="zh-cn">找不到前往修理NPC {0} 的路线。</Value>
+    <Value lang="ja-jp">修理NPC {0} への行き方が見つかりません。</Value>
+    <Value lang="zh-tw">找不到前往修理NPC {0} 的路線。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Common/Repair.cs -->
+    <Key>Repair failed, lowest condition is {0}%. Trying again in 10 minutes.</Key>
+    <Value lang="en">Repair failed, lowest condition is {0}%. Trying again in 10 minutes.</Value>
+    <Value lang="zh-cn">修理失败，最低耐久 {0}%。10分钟后再试。</Value>
+    <Value lang="ja-jp">修理に失敗しました。最低耐久度 {0}%。10分後に再試行します。</Value>
+    <Value lang="zh-tw">修理失敗，最低耐久 {0}%。10分鐘後再試。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Common/Repair.cs -->
+    <Key>Repair done, lowest condition is {0}%.</Key>
+    <Value lang="en">Repair done, lowest condition is {0}%.</Value>
+    <Value lang="zh-cn">修理完成，最低耐久 {0}%。</Value>
+    <Value lang="ja-jp">修理が完了しました。最低耐久度 {0}%。</Value>
+    <Value lang="zh-tw">修理完成，最低耐久 {0}%。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>BossMod Dodging</Key>
+    <Value lang="en">BossMod Dodging</Value>
+    <Value lang="zh-cn">BossMod 躲避</Value>
+    <Value lang="ja-jp">BossMod 回避</Value>
+    <Value lang="zh-tw">BossMod 躲避</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Randomize dodge delay and distance</Key>
+    <Value lang="en">Randomize dodge delay and distance</Value>
+    <Value lang="zh-cn">随机化躲避延迟和身位距离</Value>
+    <Value lang="ja-jp">回避の遅延と距離をランダム化</Value>
+    <Value lang="zh-tw">隨機化躲避延遲和身位距離</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>For every AoE dodge, BossMod rolls a new reaction delay and a new distance to keep from the danger zone, instead of stepping out instantly to the edge.</Key>
+    <Value lang="en">For every AoE dodge, BossMod rolls a new reaction delay and a new distance to keep from the danger zone, instead of stepping out instantly to the edge.</Value>
+    <Value lang="zh-cn">每次躲 AOE 时，BossMod 都会重新随机一个反应延迟和离危险区的距离，而不是立刻贴着边缘走出去。</Value>
+    <Value lang="ja-jp">AoEを回避するたびに、BossModが反応の遅延と危険範囲からの距離を新たにランダムで決めます。即座に範囲の端へ移動することはありません。</Value>
+    <Value lang="zh-tw">每次躲 AOE 時，BossMod 都會重新隨機一個反應延遲和離危險區的距離，而不是立刻貼著邊緣走出去。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Applies to Questionable's BossMod presets (overworld combat with BossMod, and quest battles).</Key>
+    <Value lang="en">Applies to Questionable's BossMod presets (overworld combat with BossMod, and quest battles).</Value>
+    <Value lang="zh-cn">作用于 Questionable 的 BossMod 预设（用 BossMod 打野外战斗和任务战斗）。</Value>
+    <Value lang="ja-jp">QuestionableのBossModプリセット（BossModでのフィールド戦闘とクエストバトル）に適用されます。</Value>
+    <Value lang="zh-tw">作用於 Questionable 的 BossMod 預設（用 BossMod 打野外戰鬥和任務戰鬥）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>The delay is capped so there is always enough time left to reach safety.</Key>
+    <Value lang="en">The delay is capped so there is always enough time left to reach safety.</Value>
+    <Value lang="zh-cn">延迟有上限，始终会留出足够时间走到安全区。</Value>
+    <Value lang="ja-jp">遅延には上限があり、安全地帯へ移動する時間は常に確保されます。</Value>
+    <Value lang="zh-tw">延遲有上限，始終會留出足夠時間走到安全區。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Requires a BossMod build that supports the NormalMovement 'Random' options.</Key>
+    <Value lang="en">Requires a BossMod build that supports the NormalMovement 'Random' options.</Value>
+    <Value lang="zh-cn">需要支持 NormalMovement「Random」选项的 BossMod 版本。</Value>
+    <Value lang="ja-jp">NormalMovementの「Random」オプションに対応したBossModが必要です。</Value>
+    <Value lang="zh-tw">需要支援 NormalMovement「Random」選項的 BossMod 版本。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Min dodge delay</Key>
+    <Value lang="en">Min dodge delay</Value>
+    <Value lang="zh-cn">最小躲避延迟</Value>
+    <Value lang="ja-jp">回避遅延（最小）</Value>
+    <Value lang="zh-tw">最小躲避延遲</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Max dodge delay</Key>
+    <Value lang="en">Max dodge delay</Value>
+    <Value lang="zh-cn">最大躲避延迟</Value>
+    <Value lang="ja-jp">回避遅延（最大）</Value>
+    <Value lang="zh-tw">最大躲避延遲</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Min dodge distance</Key>
+    <Value lang="en">Min dodge distance</Value>
+    <Value lang="zh-cn">最小身位距离</Value>
+    <Value lang="ja-jp">回避距離（最小）</Value>
+    <Value lang="zh-tw">最小身位距離</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/GeneralConfigComponent.cs -->
+    <Key>Max dodge distance</Key>
+    <Value lang="en">Max dodge distance</Value>
+    <Value lang="zh-cn">最大身位距离</Value>
+    <Value lang="ja-jp">回避距離（最大）</Value>
+    <Value lang="zh-tw">最大身位距離</Value>
   </Entry>
 </I18N>

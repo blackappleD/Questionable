@@ -1,4 +1,5 @@
-﻿using Questionable.Controller.Steps.Interactions;
+﻿using Questionable.Controller.Steps.Common;
+using Questionable.Controller.Steps.Interactions;
 using Questionable.Controller.Steps.Shared;
 using Questionable.Model.Questing;
 using static Questionable.Utils.LocalizeShortcut;
@@ -13,6 +14,8 @@ internal sealed class TaskCreator
     IChatGui chatGui,
     Configuration configuration,
     QuestRewardCofferTracker questRewardCofferTracker,
+    RepairController repairController,
+    ICondition condition,
     ILogger<TaskCreator> logger)
 {
     private readonly IChatGui _chatGui = chatGui;
@@ -21,7 +24,11 @@ internal sealed class TaskCreator
     private readonly IServiceProvider _serviceProvider = serviceProvider;
     private readonly TerritoryData _territoryData = territoryData;
 
-    public IReadOnlyList<ITask> CreateTasks(Quest quest, byte sequenceNumber, QuestSequence? sequence, QuestStep? step)
+    /// <param name="allowRepair">
+    ///     Set only for automation modes that retry the step once the repair ends; other modes would stop there.
+    /// </param>
+    public IReadOnlyList<ITask> CreateTasks(Quest quest, byte sequenceNumber, QuestSequence? sequence, QuestStep? step,
+        bool allowRepair = false)
     {
         List<ITask> newTasks;
 
@@ -36,7 +43,12 @@ internal sealed class TaskCreator
                 CommandHandler.MessageTag, CommandHandler.TagColor);
         }
 
-        if (sequence == null)
+        List<ITask> repairTasks = allowRepair && step != null
+            ? Repair.CreateTasks(configuration, repairController, condition, _chatGui, _logger)
+            : [];
+        if (repairTasks.Count > 0)
+            newTasks = repairTasks;
+        else if (sequence == null)
         {
             if (!quest.Root.Disabled &&
                 quest.FindSequence((byte)(sequenceNumber - 1)) is { } prevSequence &&

@@ -1,4 +1,5 @@
 ﻿using Dalamud.Game.ClientState.Objects.Enums;
+using Questionable.Controller.Steps.Common;
 using Questionable.Model.Questing;
 using static Questionable.Utils.LocalizeShortcut;
 namespace Questionable.Controller.Steps.Interactions;
@@ -8,12 +9,13 @@ internal static class AetherCurrent
     internal sealed class Factory
     (
         AetherCurrentData aetherCurrentData,
-        IChatGui chatGui) : SimpleTaskFactory
+        GameFunctions gameFunctions,
+        IChatGui chatGui) : ITaskFactory
     {
-        public override ITask? CreateTask(Quest quest, QuestSequence sequence, QuestStep step)
+        public IEnumerable<ITask> CreateAllTasks(Quest quest, QuestSequence sequence, QuestStep step)
         {
             if (step.InteractionType != EInteractionType.AttuneAetherCurrent)
-                return null;
+                return [];
             if (!step.DataId.HasValue)
                 throw new ArgumentNullException(nameof(step.DataId));
             if (!step.AetherCurrentId.HasValue)
@@ -24,10 +26,14 @@ internal static class AetherCurrent
                 chatGui.PrintError(
                     _LF("Aether current with id {0} is referencing an invalid aether current, will skip attunement", step.AetherCurrentId),
                     CommandHandler.MessageTag, CommandHandler.TagColor);
-                return null;
+                return [];
             }
 
-            return new Attune(step.DataId.Value, step.AetherCurrentId.Value);
+            Attune attune = new(step.DataId.Value, step.AetherCurrentId.Value);
+            if (gameFunctions.IsAetherCurrentUnlocked(step.AetherCurrentId.Value))
+                return [attune];
+
+            return [new MountStep.UnmountTask(BeforeInteraction: true), attune];
         }
     }
 
@@ -42,15 +48,15 @@ internal static class AetherCurrent
         GameFunctions gameFunctions,
         ILogger<DoAttune> logger) : TaskExecutor<Attune>
     {
+        private DateTime _retryAt;
+
         protected override bool Start()
         {
             if (!gameFunctions.IsAetherCurrentUnlocked(Task.AetherCurrentId))
             {
                 logger.LogInformation("Attuning to aether current {AetherCurrentId} / {DataId}", Task.AetherCurrentId,
                     Task.DataId);
-                ProgressContext =
-                    InteractionProgressContext.FromActionUseOrDefault(() =>
-                        gameFunctions.InteractWith(Task.DataId, ObjectKind.EventObj));
+                TriggerAttune();
                 return true;
             }
 
@@ -62,9 +68,25 @@ internal static class AetherCurrent
 
         public override ETaskResult Update()
         {
-            return gameFunctions.IsAetherCurrentUnlocked(Task.AetherCurrentId)
-                ? ETaskResult.TaskComplete
-                : ETaskResult.StillRunning;
+            if (gameFunctions.IsAetherCurrentUnlocked(Task.AetherCurrentId))
+                return ETaskResult.TaskComplete;
+
+            // the interaction can be rejected by the game (e.g. "unable to execute command while casting")
+            if (DateTime.Now >= _retryAt)
+            {
+                logger.LogInformation("Still not attuned to aether current {AetherCurrentId}, retrying", Task.AetherCurrentId);
+                TriggerAttune();
+            }
+
+            return ETaskResult.StillRunning;
+        }
+
+        private void TriggerAttune()
+        {
+            ProgressContext =
+                InteractionProgressContext.FromActionUseOrDefault(() =>
+                    gameFunctions.InteractWith(Task.DataId, ObjectKind.EventObj));
+            _retryAt = DateTime.Now.AddSeconds(5);
         }
 
         public override bool ShouldInterruptOnDamage() => true;

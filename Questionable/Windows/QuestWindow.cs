@@ -195,8 +195,8 @@ internal sealed class QuestWindow : LWindow, IPersistableWindowConfig
             }
 #endif
             string notice = "";
-            if (_bossModIpc.BossModRebornDetected())
-                notice = _L("Questionable is not compatible with BossMod Reborn!");
+            if (_bossModIpc.BothVariantsLoaded)
+                notice = _L("BossMod and BossMod Reborn are both loaded, please disable one of them.");
             if (notice.Length != 0)
             {
                 ImGui.TextColored(QstTheme.Danger, _L("Notice"));
@@ -204,7 +204,7 @@ internal sealed class QuestWindow : LWindow, IPersistableWindowConfig
                 ImGui.Separator();
             }
 
-            _activeQuestComponent.DrawTitleBarPill(WindowName);
+            _activeQuestComponent.DrawStatusPill(WindowName);
             _activeQuestComponent.Draw(IsMinimized);
             if (!IsMinimized)
             {

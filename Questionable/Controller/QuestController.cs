@@ -10,6 +10,7 @@ using ECommons.UIHelpers.AddonMasterImplementations;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
+using Questionable.Controller.Steps.Common;
 using Questionable.Controller.Steps.Interactions;
 using Questionable.Controller.Steps.Shared;
 using Questionable.Model.Common;
@@ -1115,6 +1116,7 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     {
         using IDisposable? scope = _logger.BeginScope($"Q/{label}");
         RedeemRewardItems.ResetAttemptedItems();
+        Repair.ResetCooldown();
         AutomationType = EAutomationType.Automatic;
         ExecuteNextStep();
     }
@@ -1123,6 +1125,7 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     {
         using IDisposable? scope = _logger.BeginScope($"GQ/{label}");
         RedeemRewardItems.ResetAttemptedItems();
+        Repair.ResetCooldown();
         AutomationType = EAutomationType.GatheringOnly;
         ExecuteNextStep();
     }
@@ -1131,6 +1134,7 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     {
         using IDisposable? scope = _logger.BeginScope($"SQ/{label}");
         RedeemRewardItems.ResetAttemptedItems();
+        Repair.ResetCooldown();
         AutomationType = EAutomationType.SingleQuestA;
         ExecuteNextStep();
     }
@@ -1139,6 +1143,7 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     {
         using IDisposable? scope = _logger.BeginScope($"SS/{label}");
         RedeemRewardItems.ResetAttemptedItems();
+        Repair.ResetCooldown();
         AutomationType = EAutomationType.Manual;
         ExecuteNextStep();
     }
@@ -1200,7 +1205,9 @@ internal sealed class QuestController : MiniTaskController<QuestController>
 
         try
         {
-            foreach (ITask task in _taskCreator.CreateTasks(CurrentQuest.Quest, CurrentQuest.Sequence, seq, step))
+            foreach (ITask task in _taskCreator.CreateTasks(CurrentQuest.Quest, CurrentQuest.Sequence, seq, step,
+                         allowRepair: SimulatedQuest == null &&
+                                      AutomationType is EAutomationType.Automatic or EAutomationType.SingleQuestA or EAutomationType.SingleQuestB))
             {
                 if (SimulatedQuest != null)
                 {

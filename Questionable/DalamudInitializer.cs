@@ -19,6 +19,7 @@ internal sealed class DalamudInitializer : IDisposable
     private readonly QuestController _questController;
     private readonly QuestWindow _questWindow;
     private readonly IChatGui _chatGui;
+    private readonly IClientState _clientState;
     private readonly IToastGui _toastGui;
     private readonly WindowSystem _windowSystem;
     private bool _disposed;
@@ -41,6 +42,7 @@ internal sealed class DalamudInitializer : IDisposable
         PriorityWindow priorityWindow,
         PathEditorWindow pathEditorWindow,
         IChatGui chatGui,
+        IClientState clientState,
         IToastGui toastGui,
         Configuration configuration,
         HighlightObject highlightObject,
@@ -56,6 +58,7 @@ internal sealed class DalamudInitializer : IDisposable
         _questWindow = questWindow;
         _configWindow = configWindow;
         _chatGui = chatGui;
+        _clientState = clientState;
         _toastGui = toastGui;
         _configuration = configuration;
         _highlightObject = highlightObject;
@@ -86,6 +89,7 @@ internal sealed class DalamudInitializer : IDisposable
         _pluginInterface.UiBuilder.OpenMainUi += ToggleQuestWindow;
         _pluginInterface.UiBuilder.OpenConfigUi += _configWindow.Toggle;
         _framework.Update += FrameworkUpdate;
+        _clientState.Login += OnLogin;
         _toastGui.Toast += OnToast;
         _toastGui.ErrorToast += OnErrorToast;
         _toastGui.QuestToast += OnQuestToast;
@@ -110,6 +114,7 @@ internal sealed class DalamudInitializer : IDisposable
         _toastGui.QuestToast -= OnQuestToast;
         _toastGui.ErrorToast -= OnErrorToast;
         _toastGui.Toast -= OnToast;
+        _clientState.Login -= OnLogin;
         _framework.Update -= FrameworkUpdate;
         _pluginInterface.UiBuilder.OpenConfigUi -= _configWindow.Toggle;
         _pluginInterface.UiBuilder.OpenMainUi -= ToggleQuestWindow;
@@ -176,6 +181,12 @@ internal sealed class DalamudInitializer : IDisposable
     }
 
     private void OnQuestToast(ref SeString message, ref QuestToastOptions options, ref bool isHandled) => _logger.LogTrace("Quest Toast: {Message}", message);
+
+    private void OnLogin()
+    {
+        if (_configuration.General.OpenWindowOnLogin && _configuration.IsPluginSetupComplete())
+            _questWindow.IsOpenAndUncollapsed = true;
+    }
 
     private void ToggleQuestWindow()
     {

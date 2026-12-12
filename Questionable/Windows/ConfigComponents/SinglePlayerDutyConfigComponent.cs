@@ -263,7 +263,7 @@ internal sealed class SinglePlayerDutyConfigComponent : ConfigComponent
                 ImGui.BulletText(_L("Will always use BossMod for combat (ignoring the configured combat module)."));
                 ImGui.BulletText(_L("Only a small subset of quest battles have been tested - most of which are in the MSQ."));
                 ImGui.BulletText(_L("It will always try to start at 'Very Easy' difficulty, including the first attempt."));
-                ImGui.BulletText(_L("BossMod forks (such as Reborn) are NOT COMPATIBLE with Questionable."));
+                ImGui.BulletText(_L("BossMod Reborn is supported as well, but only one of BossMod and BossMod Reborn may be loaded."));
             }
 
 #if false

@@ -1,5 +1,6 @@
 ﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility.Raii;
 using ECommons.ExcelServices;
 using ECommons.ImGuiMethods;
@@ -18,8 +19,16 @@ internal sealed class GeneralConfigComponent : ConfigComponent
         _L("Auto"), _L("Maelstrom"), _L("Twin Adder"), _L("Immortal Flames")
     ];
 
+    // Same order as Configuration.ERepairMode.
+    private static string[] RepairModeNames =>
+    [
+        _L("Dark Matter first, then NPC"), _L("Dark Matter only"), _L("NPC only")
+    ];
+
     private readonly QuestRegistry _questRegistry;
     private readonly TerritoryData _territoryData;
+    private readonly RepairController _repairController;
+    private readonly BossModIpc _bossModIpc;
     private readonly Lazy<List<Job>> _sortedClassJobs;
     private readonly Lazy<(uint[] Ids, string[] Names)> _mounts;
     private readonly Lazy<(Job[] Ids, string[] Names)> _classJobs;
@@ -27,6 +36,7 @@ internal sealed class GeneralConfigComponent : ConfigComponent
     private readonly Lazy<(Job[] Ids, string[] Names)> _gatherJobs;
     private string _mountSearchString = string.Empty;
     private string _langSearchString = string.Empty;
+    private bool _repairNpcTargetMissing;
 
     public GeneralConfigComponent(
         IDalamudPluginInterface pluginInterface,
@@ -34,11 +44,15 @@ internal sealed class GeneralConfigComponent : ConfigComponent
         IDataManager dataManager,
         ClassJobUtils classJobUtils,
         QuestRegistry questRegistry,
-        TerritoryData territoryData)
+        TerritoryData territoryData,
+        RepairController repairController,
+        BossModIpc bossModIpc)
         : base(pluginInterface, configuration)
     {
+        _bossModIpc = bossModIpc;
         _questRegistry = questRegistry;
         _territoryData = territoryData;
+        _repairController = repairController;
 
         _sortedClassJobs = new(() => [.. classJobUtils.SortedClassJobs.Select(x => x.ClassJob)]);
         _mounts = new(() => BuildMounts(dataManager));
@@ -284,6 +298,15 @@ internal sealed class GeneralConfigComponent : ConfigComponent
                     Configuration.General.QuestIcons = questIcons;
                     Save();
                 }
+
+                bool openWindowOnLogin = Configuration.General.OpenWindowOnLogin;
+                if (ImGui.Checkbox(_L("Open quest window on login"), ref openWindowOnLogin))
+                {
+                    Configuration.General.OpenWindowOnLogin = openWindowOnLogin;
+                    Save();
+                }
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(_L("Only opens the quest window after logging in, questing is not started automatically"));
 
                 bool hideInAllInstances = Configuration.General.HideInAllInstances;
                 if (ImGui.Checkbox(_L("Hide quest window in all instanced duties"), ref hideInAllInstances))
@@ -536,6 +559,12 @@ internal sealed class GeneralConfigComponent : ConfigComponent
             }
         }
 
+        if (QstWidgets.SectionHeader(_L("Repair"), "Repair", defaultOpen: false))
+            DrawRepairSection(size.X);
+
+        if (QstWidgets.SectionHeader(_L("BossMod Dodging"), "BossModDodging", defaultOpen: false))
+            DrawBossModDodgeSection();
+
         if (QstWidgets.SectionHeader(_L("Movement"), "Movement", defaultOpen: false))
         {
             using (ImRaii.PushIndent())
@@ -588,5 +617,148 @@ internal sealed class GeneralConfigComponent : ConfigComponent
                 }
             }
         }
+    }
+    private void DrawBossModDodgeSection()
+    {
+        using var indent = ImRaii.PushIndent();
+        var general = Configuration.General;
+        bool dodgeVariation = general.BossModDodgeVariation;
+        if (ImGui.Checkbox(_L("Randomize dodge delay and distance"), ref dodgeVariation))
+        {
+            general.BossModDodgeVariation = dodgeVariation;
+            SaveDodgeVariation();
+        }
+
+        if (ImGui.IsItemHovered())
+        {
+            using (ImRaii.Tooltip())
+            {
+                ImGui.Text(_L("For every AoE dodge, BossMod rolls a new reaction delay and a new distance to keep from the danger zone, instead of stepping out instantly to the edge."));
+                ImGui.Text(_L("Applies to Questionable's BossMod presets (overworld combat with BossMod, and quest battles)."));
+                ImGui.Text(_L("The delay is capped so there is always enough time left to reach safety."));
+                ImGui.Text(_L("Requires a BossMod build that supports the NormalMovement 'Random' options."));
+            }
+        }
+
+        using var disabled = ImRaii.Disabled(!dodgeVariation);
+        float delayMin = general.BossModDodgeDelayMin;
+        float delayMax = general.BossModDodgeDelayMax;
+        ImGui.SetNextItemWidth(150f);
+        if (ImGui.SliderFloat(_L("Min dodge delay"), ref delayMin, 0f, 3f, "%.1fs"))
+        {
+            general.BossModDodgeDelayMin = delayMin;
+            general.BossModDodgeDelayMax = Math.Max(delayMax, delayMin);
+        }
+
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            SaveDodgeVariation();
+
+        ImGui.SetNextItemWidth(150f);
+        if (ImGui.SliderFloat(_L("Max dodge delay"), ref delayMax, 0.1f, 3f, "%.1fs"))
+        {
+            general.BossModDodgeDelayMax = delayMax;
+            general.BossModDodgeDelayMin = Math.Min(delayMin, delayMax);
+        }
+
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            SaveDodgeVariation();
+
+        float cushionMin = general.BossModCushionMin;
+        float cushionMax = general.BossModCushionMax;
+        ImGui.SetNextItemWidth(150f);
+        if (ImGui.SliderFloat(_L("Min dodge distance"), ref cushionMin, 0f, 5f, "%.1fy"))
+        {
+            general.BossModCushionMin = cushionMin;
+            general.BossModCushionMax = Math.Max(cushionMax, cushionMin);
+        }
+
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            SaveDodgeVariation();
+
+        ImGui.SetNextItemWidth(150f);
+        if (ImGui.SliderFloat(_L("Max dodge distance"), ref cushionMax, 0.1f, 5f, "%.1fy"))
+        {
+            general.BossModCushionMax = cushionMax;
+            general.BossModCushionMin = Math.Min(cushionMin, cushionMax);
+        }
+
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            SaveDodgeVariation();
+    }
+
+    private void SaveDodgeVariation()
+    {
+        Save();
+        _bossModIpc.ApplyDodgeVariation();
+    }
+
+    private void DrawRepairSection(float width)
+    {
+        using var indent = ImRaii.PushIndent();
+        bool autoRepair = Configuration.General.AutoRepair;
+        if (ImGui.Checkbox(_L("Automatically repair gear"), ref autoRepair))
+        {
+            Configuration.General.AutoRepair = autoRepair;
+            Save();
+        }
+
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(_L("Before each quest step, repairs gear once its lowest condition drops to the threshold. Never runs inside duties or in combat."));
+
+        using var disabled = ImRaii.Disabled(!autoRepair);
+        int threshold = Configuration.General.AutoRepairThresholdPercent;
+        ImGui.SetNextItemWidth(150f);
+        if (ImGui.SliderInt(_L("Repair threshold"), ref threshold, 5, 80, "%d%%"))
+        {
+            Configuration.General.AutoRepairThresholdPercent = threshold;
+            Save();
+        }
+
+        int repairMode = (int)Configuration.General.RepairMode;
+        ImGui.SetNextItemWidth(width / 2);
+        if (ImGui.Combo(_L("Repair method"), ref repairMode, RepairModeNames, RepairModeNames.Length))
+        {
+            Configuration.General.RepairMode = (Configuration.ERepairMode)repairMode;
+            Save();
+        }
+
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(_L("Dark Matter repairs need the matching crafter levels and enough Dark Matter; NPC repairs teleport to the repair NPC and pay gil."));
+
+        if (Configuration.General.RepairMode == Configuration.ERepairMode.SelfOnly)
+            return;
+
+        Configuration.RepairNpc? repairNpc = Configuration.General.PreferredRepairNpc;
+        ImGui.TextUnformatted(_L("Repair NPC:"));
+        ImGui.SameLine();
+        if (repairNpc == null)
+            ImGui.TextDisabled(_L("Grand Company mender"));
+        else
+            ImGui.TextUnformatted($"{repairNpc.Name} ({TerritoryData.GetNameAndId(repairNpc.TerritoryId)})");
+
+        if (ImGui.Button(_L("Set from current target")))
+        {
+            Configuration.RepairNpc? captured = _repairController.CaptureTargetAsRepairNpc();
+            _repairNpcTargetMissing = captured == null;
+            if (captured != null)
+            {
+                Configuration.General.PreferredRepairNpc = captured;
+                Save();
+            }
+        }
+
+        if (repairNpc != null)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button(_L("Use Grand Company mender")))
+            {
+                Configuration.General.PreferredRepairNpc = null;
+                _repairNpcTargetMissing = false;
+                Save();
+            }
+        }
+
+        if (_repairNpcTargetMissing)
+            ImGui.TextColored(ImGuiColors.DalamudRed, _L("Target a repair NPC first."));
     }
 }

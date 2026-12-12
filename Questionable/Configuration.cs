@@ -227,6 +227,7 @@ internal sealed class Configuration : IPluginConfiguration
         public bool HideQuestStartedJob { get; set; }
         public bool HideThingsNotAvailable { get; set; }
         public bool HideQuestRequiredLevel { get; set; }
+        public bool OpenWindowOnLogin { get; set; }
         // Questing
         public bool ConfigureTextAdvance { get; set; } = true;
         public bool DontSkipCutscenes { get; set; }
@@ -236,6 +237,18 @@ internal sealed class Configuration : IPluginConfiguration
         public bool SameJobThroughoutQuest { get; set; }
         public bool IgnoreNextQuestIfPrioSet { get; set; }
         public bool AutoOpenQuestRewardGearCoffers { get; set; }
+        // BossMod dodge variation (needs a BossMod build with the NormalMovement Random options)
+        public bool BossModDodgeVariation { get; set; }
+        public float BossModDodgeDelayMin { get; set; } = 0.2f;
+        public float BossModDodgeDelayMax { get; set; } = 0.9f;
+        public float BossModCushionMin { get; set; } = 0.5f;
+        public float BossModCushionMax { get; set; } = 2.5f;
+        // Repair
+        public bool AutoRepair { get; set; }
+        public int AutoRepairThresholdPercent { get; set; } = 20;
+        public ERepairMode RepairMode { get; set; } = ERepairMode.SelfThenNpc;
+        // Null sends NPC repairs to the Grand Company mender.
+        public RepairNpc? PreferredRepairNpc { get; set; }
         // Movement
         public bool JumpWhenStuck { get; set; } = true;
         public bool RecalculatePathWhenStuck { get; set; } = true;
@@ -247,6 +260,23 @@ internal sealed class Configuration : IPluginConfiguration
         public bool ClaimMail { get; set; }
         public bool AutoStepRefreshEnabled { get; set; }
         public int AutoStepRefreshDelaySeconds { get; set; } = 30;
+    }
+
+    internal enum ERepairMode
+    {
+        SelfThenNpc,
+        SelfOnly,
+        NpcOnly,
+    }
+
+    internal sealed class RepairNpc
+    {
+        public uint TerritoryId { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Z { get; set; }
+        public uint DataId { get; set; }
+        public string Name { get; set; } = string.Empty;
     }
 
     internal sealed class StopConfiguration
