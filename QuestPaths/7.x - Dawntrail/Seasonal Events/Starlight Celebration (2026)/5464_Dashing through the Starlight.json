@@ -1,0 +1,94 @@
+{
+  "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
+  "Author": "QianChangUwU",
+  "QuestSequence": [
+    {
+      "Sequence": 0,
+      "Steps": [
+        {
+          "DataId": 1058430,
+          "Position": {
+            "X": -50.0383,
+            "Y": 6.5,
+            "Z": -89.5848
+          },
+          "TerritoryId": 133,
+          "InteractionType": "AcceptQuest",
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Mih Khetto's Amphitheatre"
+          ]
+        }
+      ]
+    },
+    {
+      "Sequence": 1,
+      "Steps": [
+        {
+          "DataId": 1000153,
+          "Position": {
+            "X": -44.8463,
+            "Y": -1.26655,
+            "Z": 56.8398
+          },
+          "TerritoryId": 132,
+          "InteractionType": "Interact",
+          "AetheryteShortcut": "Gridania"
+        },
+        {
+          "DataId": 1000691,
+          "Position": {
+            "X": 71.9768,
+            "Y": 8,
+            "Z": -166.522
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Leatherworkers' Guild & Shaded Bower"
+          ]
+        }
+      ]
+    },
+    {
+      "Sequence": 2,
+      "Steps": [
+        {
+          "DataId": 1058431,
+          "Position": {
+          "X": -53.9407,
+          "Y": 5.7987,
+          "Z": -100.938
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "TargetTerritoryId": 1384,
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+          "[Gridania] Aetheryte Plaza",
+          "[Gridania] Mih Khetto's Amphitheatre"
+          ]
+        }
+      ]
+    },
+    {
+      "Sequence": 255,
+      "Steps": [
+        {
+          "DataId": 1058433,
+          "Position": {
+            "X": 20.501,
+            "Y": 0.00273442,
+            "Z": 15.1078
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "CompleteQuest",
+          "NextQuestId": 5465
+        }
+      ]
+    }
+  ]
+}

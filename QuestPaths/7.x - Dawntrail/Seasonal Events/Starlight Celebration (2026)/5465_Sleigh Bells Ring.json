@@ -1,0 +1,363 @@
+{
+  "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
+  "Author": "QianChangUwU",
+  "QuestSequence": [
+    {
+      "Sequence": 0,
+      "Steps": [
+        {
+          "DataId": 1058468,
+          "Position": {
+            "X": -53.9407,
+            "Y": 5.7987,
+            "Z": -100.938
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "TargetTerritoryId": 1384,
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Mih Khetto's Amphitheatre"
+          ]
+        },
+        {
+          "DataId": 1058433,
+          "Position": {
+            "X": 20.501,
+            "Y": 0.00273442,
+            "Z": 15.1078
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "AcceptQuest"
+        }
+      ]
+    },
+    {
+      "Sequence": 1,
+      "Steps": [
+        {
+          "DataId": 1058468,
+          "Position": {
+            "X": -53.9407,
+            "Y": 5.7987,
+            "Z": -100.938
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "TargetTerritoryId": 1384,
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Mih Khetto's Amphitheatre"
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "InTerritory": [
+                1384
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058440,
+          "Position": {
+            "X": 11.49,
+            "Y": -0.0153,
+            "Z": -12.6498
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "Interact"
+        }
+      ]
+    },
+    {
+      "Sequence": 2,
+      "Steps": [
+        {
+          "DataId": 1058468,
+          "Position": {
+            "X": -53.9407,
+            "Y": 5.7987,
+            "Z": -100.938
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "TargetTerritoryId": 1384,
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Mih Khetto's Amphitheatre"
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "InTerritory": [
+                1384
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058438,
+          "Position": {
+            "X": -37.1557,
+            "Y": -0.0153198,
+            "Z": -1.81586
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058439,
+          "Position": {
+            "X": -45.548218,
+            "Y": 8.781538,
+            "Z": -47.898132
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058437,
+          "Position": {
+            "X": -72.0379,
+            "Y": 13.735074,
+            "Z": -20.340332
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          },
+          "DialogueChoices": [
+            {
+              "Type": "List",
+              "Prompt": "TEXT_FESXMX202_05465_Q1_000_000",
+              "Answer": "TEXT_FESXMX202_05465_A1_000_001"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Sequence": 3,
+      "Steps": [
+        {
+          "DataId": 1058468,
+          "Position": {
+            "X": -53.9407,
+            "Y": 5.7987,
+            "Z": -100.938
+          },
+          "TerritoryId": 133,
+          "InteractionType": "Interact",
+          "TargetTerritoryId": 1384,
+          "AetheryteShortcut": "Gridania",
+          "AethernetShortcut": [
+            "[Gridania] Aetheryte Plaza",
+            "[Gridania] Mih Khetto's Amphitheatre"
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "InTerritory": [
+                1384
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058440,
+          "Position": {
+            "X": 11.49,
+            "Y": -0.0153,
+            "Z": -12.6498
+          },
+          "TerritoryId": 1384,
+          "InteractionType": "Interact"
+        }
+      ]
+    },
+    {
+      "Sequence": 4,
+      "Steps": [
+        {
+          "DataId": 1058442,
+          "Position": {
+            "X": 2.5787354,
+            "Y": -8.015554,
+            "Z": 6.8512573
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Interact",
+          "Fly": true,
+          "AetheryteShortcut": "Central Shroud - Bentbranch Meadows"
+        }
+      ]
+    },
+    {
+      "Sequence": 5,
+      "Steps": [
+        {
+          "DataId": 1058451,
+          "Position": {
+            "X": -48.41687,
+            "Y": -4.4424087E-07,
+            "Z": -15.213318
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Interact",
+          "Fly": true,
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058451,
+          "Position": {
+            "X": -48.41687,
+            "Y": -4.4424087E-07,
+            "Z": -15.213318
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Action",
+          "Fly": true,
+          "Action": "Starlight Bell",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058449,
+          "Position": {
+            "X": 19.668823,
+            "Y": -8,
+            "Z": 90.440186
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Interact",
+          "Fly": true,
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058449,
+          "Position": {
+            "X": 19.668823,
+            "Y": -8,
+            "Z": 90.440186
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Action",
+          "Fly": true,
+          "Action": "Starlight Bell",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058453,
+          "Position": {
+            "X": 70.90869,
+            "Y": -6.0000005,
+            "Z": 57.175537
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Interact",
+          "Fly": true,
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        },
+        {
+          "DataId": 1058453,
+          "Position": {
+            "X": 70.90869,
+            "Y": -6.0000005,
+            "Z": 57.175537
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Action",
+          "Fly": true,
+          "Action": "Starlight Bell",
+          "SkipConditions": {
+            "StepIf": {
+              "NotNamePlateIconId": [
+                71223
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Sequence": 6,
+      "Steps": [
+        {
+          "DataId": 1058442,
+          "Position": {
+            "X": 2.5787354,
+            "Y": -8.015554,
+            "Z": 6.8512573
+          },
+          "TerritoryId": 148,
+          "InteractionType": "Interact",
+          "Fly": true
+        }
+      ]
+    },
+    {
+      "Sequence": 255,
+      "Steps": [
+        {
+          "DataId": 1058430,
+          "Position": {
+            "X": -50.0383,
+            "Y": 6.5,
+            "Z": -89.5848
+          },
+          "TerritoryId": 133,
+          "InteractionType": "CompleteQuest"
+        }
+      ]
+    }
+  ]
+}

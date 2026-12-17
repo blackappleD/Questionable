@@ -86,6 +86,7 @@ public sealed class ActionConverter() : EnumConverter<EAction>(Values)
         { EAction.ScrutinyMiner, "Scrutiny (Miner)" },
         { EAction.ScourBotanist, "Scour (Botanist)" },
         { EAction.MeticulousBotanist, "Meticulous (Botanist)" },
-        { EAction.ScrutinyBotanist, "Scrutiny (Botanist)" }
+        { EAction.ScrutinyBotanist, "Scrutiny (Botanist)" },
+        { EAction.StarlightBell, "Starlight Bell" }
     };
 }
