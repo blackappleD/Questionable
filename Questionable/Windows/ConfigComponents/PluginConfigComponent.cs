@@ -20,6 +20,7 @@ internal sealed class PluginConfigComponent
     ICommandManager commandManager,
     IChatGui chatGui,
     IFramework framework,
+    MovementController movementController,
     ILogger<PluginConfigComponent> logger,
     PandorasBoxIpc pandorasBoxIpc) : ConfigComponent(pluginInterface, configuration)
 {
@@ -46,6 +47,7 @@ internal sealed class PluginConfigComponent
     private readonly ICommandManager _commandManager = commandManager;
     private readonly IChatGui _chatGui = chatGui;
     private readonly IFramework _framework = framework;
+    private readonly MovementController _movementController = movementController;
     private readonly ILogger<PluginConfigComponent> _logger = logger;
     private readonly HashSet<string> _installingPlugins = [];
     private readonly HashSet<string> _enablingOptions = [];
@@ -102,14 +104,31 @@ internal sealed class PluginConfigComponent
             new("https://raw.githubusercontent.com/FFXIV-CombatReborn/CombatRebornRepo/main/pluginmaster.json"),
             "/bmr");
 
+    private static ReadOnlyDictionary<Configuration.ENavigationPlugin, PluginInfo> NavigationPlugins =>
+        new Dictionary<Configuration.ENavigationPlugin, PluginInfo>
+        {
+            {
+                Configuration.ENavigationPlugin.Navex,
+                new("Navex",
+                    "Navex",
+                    _L("Navex handles navigation within a zone, moving your character to the next quest-related objective."),
+                    new("https://github.com/AtmoOmen/Navex"),
+                    new("https://plugins.atmoomen.top/pluginmaster.json"),
+                    "/nx")
+            },
+            {
+                Configuration.ENavigationPlugin.VNavmesh,
+                new("vnavmesh",
+                    "vnavmesh",
+                    _L("vnavmesh handles the navigation within a zone, moving your character to the next quest-related objective."),
+                    new("https://github.com/awgil/ffxiv_navmesh/"),
+                    new("https://puni.sh/api/repository/veyn"),
+                    "/vnav")
+            }
+        }.AsReadOnly();
+
     private static IReadOnlyList<PluginInfo> RequiredPlugins =>
     [
-        new("vnavmesh",
-            "vnavmesh",
-            _L("vnavmesh handles the navigation within a zone, moving your character to the next quest-related objective."),
-            new("https://github.com/awgil/ffxiv_navmesh/"),
-            new("https://puni.sh/api/repository/veyn"),
-            "/vnav"),
         new("Lifestream",
             "Lifestream",
             _L("Used to travel to aethernet shards in cities."),
@@ -241,6 +260,8 @@ internal sealed class PluginConfigComponent
             using (ImRaii.PushIndent())
             {
                 DrawInstallAllRequiredButton();
+                foreach (Configuration.ENavigationPlugin navigationPlugin in NavigationPlugins.Keys)
+                    DrawNavigationPlugin(navigationPlugin, checklistPadding);
                 foreach (PluginInfo plugin in RequiredPlugins)
                     DrawPlugin(plugin, checklistPadding);
             }
@@ -310,21 +331,67 @@ internal sealed class PluginConfigComponent
                 label += $" v{installedPlugin.Version}";
 
             ImGui.BeginGroup();
-            if (installedPlugin != null && installedPlugin.InternalName.Equals("vnavmesh", StringComparison.Ordinal) && (installedPlugin.Manifest.Author.Contains("AtmoOmen")))
-                plugin = new(
-                    plugin.DisplayName,
-                    plugin.InternalName,
-                    plugin.Details,
-                    new("https://github.com/AtmoOmen/ffxiv_navmesh-cn"),
-                    new("https://gh.atmoomen.top/DalamudPlugins/main/pluginmaster.json"),
-                    plugin.ConfigCommand
-                );
+            plugin = ResolvePluginInfo(plugin, installedPlugin);
             _uiUtils.ChecklistItem(label, isLoaded);
 
             DrawPluginDetails(plugin, checklistPadding, installedPlugin);
             ImGui.EndGroup();
             AddConfigClickable(installedPlugin, plugin);
             return isLoaded;
+        }
+    }
+
+    private static PluginInfo ResolvePluginInfo(PluginInfo plugin, IExposedPlugin? installedPlugin)
+    {
+        if (installedPlugin != null &&
+            installedPlugin.InternalName.Equals("vnavmesh", StringComparison.Ordinal) &&
+            installedPlugin.Manifest.Author.Contains("AtmoOmen"))
+        {
+            return new(
+                plugin.DisplayName,
+                plugin.InternalName,
+                plugin.Details,
+                new("https://github.com/AtmoOmen/ffxiv_navmesh-cn"),
+                new("https://plugins.atmoomen.top/pluginmaster.json"),
+                plugin.ConfigCommand);
+        }
+
+        return plugin;
+    }
+
+    private void DrawNavigationPlugin(Configuration.ENavigationPlugin navigationPlugin, float checklistPadding)
+    {
+        ImGui.Spacing();
+
+        PluginInfo plugin = NavigationPlugins[navigationPlugin];
+        using (ImRaii.PushId("plugin_" + plugin.DisplayName))
+        {
+            IExposedPlugin? installedPlugin = FindInstalledPlugin(plugin, requireLoaded: false);
+            bool isLoaded = installedPlugin is { IsLoaded: true };
+            plugin = ResolvePluginInfo(plugin, installedPlugin);
+            string label = plugin.DisplayName;
+            if (installedPlugin != null)
+                label += $" v{installedPlugin.Version}";
+
+            if (ImGui.RadioButton(label, _configuration.General.NavigationPlugin == navigationPlugin) &&
+                _configuration.General.NavigationPlugin != navigationPlugin)
+            {
+                _movementController.Stop();
+                _configuration.General.NavigationPlugin = navigationPlugin;
+                _pluginInterface.SavePluginConfig(_configuration);
+            }
+            AddConfigClickable(installedPlugin, plugin);
+
+            ImGui.SameLine(0);
+            using (_pluginInterface.UiBuilder.IconFontFixedWidthHandle.Push())
+            {
+                Vector4 iconColor = isLoaded ? QstTheme.Success : QstTheme.Danger;
+                FontAwesomeIcon icon = isLoaded ? FontAwesomeIcon.Check : FontAwesomeIcon.Times;
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(iconColor, icon.ToIconString());
+            }
+            DrawPluginDetails(plugin, checklistPadding, installedPlugin);
+            AddConfigClickable(installedPlugin, plugin);
         }
     }
 
@@ -460,6 +527,7 @@ internal sealed class PluginConfigComponent
 
     private async Task InstallMissingRequiredPluginsAsync()
     {
+        await TryInstallIfMissingAsync(NavigationPlugins[_configuration.General.NavigationPlugin]).ConfigureAwait(false);
         foreach (PluginInfo plugin in RequiredPlugins)
             await TryInstallIfMissingAsync(plugin).ConfigureAwait(false);
 
@@ -484,7 +552,8 @@ internal sealed class PluginConfigComponent
     }
 
     private bool HasMissingRequiredPlugins()
-        => RequiredPlugins.Any(plugin => FindInstalledPlugin(plugin, requireLoaded: true) == null);
+        => FindInstalledPlugin(NavigationPlugins[_configuration.General.NavigationPlugin], requireLoaded: true) == null ||
+           RequiredPlugins.Any(plugin => FindInstalledPlugin(plugin, requireLoaded: true) == null);
 
     private bool IsSelectedCombatPluginReady()
     {

@@ -2836,6 +2836,12 @@
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Windows/ConfigComponents/PluginConfigComponent.cs -->
+    <Key>Navex handles navigation within a zone, moving your character to the next quest-related objective.</Key>
+    <Value lang="zh-cn">Navex 负责区域内的自动寻路，将角色移动至下一个任务目标点。</Value>
+    <Value lang="en">Navex handles navigation within a zone, moving your character to the next quest-related objective.</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Windows/ConfigComponents/PluginConfigComponent.cs -->
     <Key>vnavmesh handles the navigation within a zone, moving your character to the next quest-related objective.</Key>
     <Value lang="zh-cn">vnavmesh 会自动寻路去到下一个任务目标点。</Value>
     <Value lang="en">vnavmesh handles the navigation within a zone, moving your character to the next quest-related objective.</Value>

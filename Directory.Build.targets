@@ -3,8 +3,8 @@
         <!-- Version scheme: A.B.C.(D*100+E)
              A.B.C.D = upstream version from PunishXIV/Questionable
              E = downstream patch counter (01~99), reset per upstream release
-             Current: upstream 15.756.3.64 + downstream 02 -->
-        <Version>15.756.3.6402</Version>
+             Current: upstream 15.756.3.64 + downstream 03 -->
+        <Version>15.756.3.6403</Version>
     </PropertyGroup>
 
     <PropertyGroup>

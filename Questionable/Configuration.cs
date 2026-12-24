@@ -205,6 +205,7 @@ internal sealed class Configuration : IPluginConfiguration
         // Preferences
         public string Language { get; set; } = "en";
         public ECombatModule CombatModule { get; set; } = ECombatModule.None;
+        public ENavigationPlugin NavigationPlugin { get; set; } = ENavigationPlugin.Navex;
         public uint MountId { get; set; } = 1;
         public GrandCompany GrandCompany { get; set; } = GrandCompany.None;
         public Job CombatJob { get; set; } = Job.ADV;
@@ -421,5 +422,11 @@ internal sealed class Configuration : IPluginConfiguration
             string? value = reader.Value?.ToString();
             return value != null ? ElementId.FromString(value) : null;
         }
+    }
+
+    internal enum ENavigationPlugin
+    {
+        Navex,
+        VNavmesh,
     }
 }
