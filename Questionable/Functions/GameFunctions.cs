@@ -483,7 +483,8 @@ internal sealed unsafe partial class GameFunctions
         if (currentQuest is not { Info: SatisfactionSupplyInfo })
             return false;
 
-        if (targetManager.Target == null || GetBaseID(targetManager.Target) != currentQuest.Info.IssuerDataId)
+        // target may be cleared while the trade window is open, only reject an explicitly different target
+        if (targetManager.Target != null && GetBaseID(targetManager.Target) != currentQuest.Info.IssuerDataId)
             return false;
 
         if (!AgentSatisfactionSupply.Instance()->IsAgentActive())
@@ -491,9 +492,17 @@ internal sealed unsafe partial class GameFunctions
 
         HashSet<ConditionFlag> flags = condition.AsReadOnlySet().ToHashSet();
         flags.Remove(ConditionFlag.InDutyQueue); // irrelevant
-        return flags.Count == 2 &&
-               flags.Contains(ConditionFlag.NormalConditions) &&
-               flags.Contains(ConditionFlag.OccupiedInQuestEvent);
+        if (flags.Count == 0)
+            return false;
+
+        foreach (ConditionFlag flag in flags)
+        {
+            if (flag is not (ConditionFlag.NormalConditions or ConditionFlag.Occupied or
+                    ConditionFlag.OccupiedInEvent or ConditionFlag.OccupiedInQuestEvent))
+                return false;
+        }
+
+        return true;
     }
 
     public bool IsLoadingScreenVisible()

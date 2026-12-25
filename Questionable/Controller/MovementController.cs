@@ -1,5 +1,8 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Hooking;
+using Dalamud.Utility.Signatures;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -29,12 +32,23 @@ internal sealed class MovementController
     IFramework framework,
     Lazy<QuestController> questController,
     Configuration configuration,
-    ILogger<MovementController> logger) : IDisposable
+    ILogger<MovementController> logger,
+    IGameInteropProvider gameInteropProvider) : IDisposable
 {
     public const float DefaultVerticalInteractionDistance = 1.95f;
+    private const int MaxPartialFollowupAttempts = 4;
+    private const float PartialFollowupTimeoutSeconds = 20f;
+    private const float DirectShortRangeMaxDistance = 12f;
 
     private CancellationTokenSource? _cancellationTokenSource;
     private Task<List<Vector3>>? _pathfindTask;
+    private readonly DirectMovementRunner _directMovement =
+        new(gameInteropProvider, objectTable, condition);
+
+    private bool _partialInProgress;
+    private int _partialFollowupAttempts;
+    private DateTime _partialFollowupDeadline;
+    private bool _directFallbackUsed;
     public ICommandManager CommandManager { get; } = commandManager;
 
     public bool IsNavmeshReady
@@ -58,11 +72,12 @@ internal sealed class MovementController
         {
             try
             {
-                return navmeshIpc.IsPathRunning;
+                return navmeshIpc.IsPathRunning || _directMovement.IsActive ||
+                       (_partialInProgress && Destination != null);
             }
             catch (IpcNotReadyError)
             {
-                return false;
+                return _directMovement.IsActive;
             }
         }
     }
@@ -75,10 +90,30 @@ internal sealed class MovementController
     private DateTime? _navmeshRetryTimeout;
     private DestinationData? _previousDestinationData;
 
-    public void Dispose() => IpcInvoke.TryOnFrameworkThread(framework, Stop, logger);
+    public void Dispose() => IpcInvoke.TryOnFrameworkThread(framework, () =>
+    {
+        Stop();
+        _directMovement.Dispose();
+    }, logger);
 
     public void Update()
     {
+        _directMovement.Update();
+        if (_directMovement.HasFailed)
+        {
+            string failureReason = _directMovement.FailureReason ?? "Direct movement failed";
+            logger.LogWarning("Direct movement failed: {Reason}", failureReason);
+            Stop();
+            throw new PathfindingFailedException(failureReason);
+        }
+
+        if (_directMovement.UserInterrupted)
+        {
+            logger.LogInformation("Direct movement interrupted by user input");
+            Stop();
+            return;
+        }
+
         if (_landAndRetryTimeout != null && _previousDestinationData != null)
         {
             if (condition[ConditionFlag.InFlight])
@@ -134,6 +169,22 @@ internal sealed class MovementController
                         LandExecutor.TryLanding();
                         return;
                     }
+
+                    Vector3? fallbackPlayerPos = objectTable[0]?.Position;
+                    if (navmeshIpc.InternalName == "Navex" && !Destination.IsFlying && !_directFallbackUsed &&
+                        fallbackPlayerPos != null &&
+                        Vector3.Distance(fallbackPlayerPos.Value, Destination.Position) <= DirectShortRangeMaxDistance)
+                    {
+                        _directFallbackUsed = true;
+                        logger.LogInformation(
+                            "Navex pathfinding failed for nearby target {Destination}; trying short-range direct movement",
+                            Destination.Position);
+                        ResetPathfinding();
+                        StartDirectMovement([Destination.Position], fly: false, GetFinalTolerance(Destination),
+                            TimeSpan.FromSeconds(12));
+                        return;
+                    }
+
                     Stop();
                     throw new PathfindingFailedException("Pathfinding complete, got 0 points");
                 }
@@ -186,6 +237,16 @@ internal sealed class MovementController
                     navPoints[0].DistanceTo_XZ(navPoints[^1]),
                     string.Join(" → ", pathfindResult.Select(x => x.ToString("G5", CultureInfo.InvariantCulture))));
 
+                _partialInProgress = navmeshIpc.LastPathfindWasPartial;
+                if (_partialInProgress)
+                {
+                    _partialFollowupAttempts = 0;
+                    _partialFollowupDeadline = DateTime.UtcNow.AddSeconds(PartialFollowupTimeoutSeconds);
+                    logger.LogInformation(
+                        "Following partial {Plugin} route to closest reachable point before final approach to {Destination}",
+                        navmeshIpc.InternalName, Destination.Position);
+                }
+
                 navmeshIpc.MoveTo(navPoints, Destination.IsFlying);
                 MovementStartedAt = DateTime.Now;
 
@@ -212,6 +273,32 @@ internal sealed class MovementController
             // if (EzThrottler.Throttle("qstwouldhavejumpedin", 5000))
             //     logger.LogDebug("Questionable would have jumped in here to do something, but decided against it.");
             return;
+        }
+
+        if (_partialInProgress && Destination != null && _pathfindTask == null &&
+            !navmeshIpc.IsPathRunning && !_directMovement.IsActive &&
+            DateTime.Now - MovementStartedAt > TimeSpan.FromSeconds(1.5))
+        {
+            Vector3? playerPos = objectTable[0]?.Position;
+            if (playerPos != null && IsWithinDestinationStop(playerPos.Value))
+            {
+                Stop();
+                return;
+            }
+
+            if (_partialFollowupAttempts >= MaxPartialFollowupAttempts || DateTime.UtcNow > _partialFollowupDeadline)
+            {
+                logger.LogWarning("Could not reach destination {Destination} after partial {Plugin} route",
+                    Destination.Position, navmeshIpc.InternalName);
+                Stop();
+                throw new PathfindingFailedException("Partial route follow-up did not reach destination");
+            }
+
+            _partialFollowupAttempts++;
+            logger.LogInformation("Continuing from partial endpoint toward {Destination} directly (attempt {Attempt}/{Max})",
+                Destination.Position, _partialFollowupAttempts, MaxPartialFollowupAttempts);
+            StartDirectMovement([Destination.Position], Destination.IsFlying, GetFinalTolerance(Destination),
+                TimeSpan.FromSeconds(12));
         }
 
         if (IsPathRunning && Destination != null)
@@ -243,44 +330,11 @@ internal sealed class MovementController
                 if (!condition[ConditionFlag.InFlight])
                     Stop();
             }
-            else if ((localPlayerPosition - Destination.Position).Length() < Destination.StopDistance)
+            else if (IsWithinDestinationStop(localPlayerPosition))
             {
-                if (localPlayerPosition.Y - Destination.Position.Y <= Destination.VerticalStopDistance)
-                    Stop();
-                else if (Destination.DataId != null)
-                {
-                    IGameObject? gameObject = gameFunctions.FindObjectByDataId(Destination.DataId.Value);
-                    if (gameObject is ICharacter or IEventObj)
-                    {
-                        if (Math.Abs(localPlayerPosition.Y - gameObject.Position.Y) <
-                            DefaultVerticalInteractionDistance)
-                        {
-                            Stop();
-                        }
-                    }
-                    else if (gameObject is { ObjectKind: ObjectKind.Aetheryte })
-                    {
-                        if (AetheryteConverter.IsLargeAetheryte((EAetheryteLocation)Destination.DataId))
-                        {
-                            Stop();
-                        }
-                        else
-                        {
-                            // aethernet shard
-                            if (Math.Abs(localPlayerPosition.Y - gameObject.Position.Y) <
-                                DefaultVerticalInteractionDistance)
-                            {
-                                Stop();
-                            }
-                        }
-                    }
-                    else
-                        Stop();
-                }
-                else
-                    Stop();
+                Stop();
             }
-            else
+            else if (!_directMovement.IsActive)
             {
                 List<Vector3> navPoints = navmeshIpc.GetWaypoints();
                 Vector3? start = objectTable[0]?.Position;
@@ -296,6 +350,44 @@ internal sealed class MovementController
             }
         }
     }
+
+    private bool IsWithinDestinationStop(Vector3 localPlayerPosition)
+    {
+        if (Destination == null ||
+            (localPlayerPosition - Destination.Position).Length() >= Destination.StopDistance)
+            return false;
+
+        if (localPlayerPosition.Y - Destination.Position.Y <= Destination.VerticalStopDistance)
+            return true;
+
+        if (Destination.DataId == null)
+            return false;
+
+        IGameObject? gameObject = gameFunctions.FindObjectByDataId(Destination.DataId.Value);
+        if (gameObject is ICharacter or IEventObj)
+            return Math.Abs(localPlayerPosition.Y - gameObject.Position.Y) < DefaultVerticalInteractionDistance;
+
+        if (gameObject is { ObjectKind: ObjectKind.Aetheryte })
+        {
+            if (AetheryteConverter.IsLargeAetheryte((EAetheryteLocation)Destination.DataId))
+                return true;
+
+            // aethernet shard
+            return Math.Abs(localPlayerPosition.Y - gameObject.Position.Y) < DefaultVerticalInteractionDistance;
+        }
+
+        return true;
+    }
+
+    private void StartDirectMovement(List<Vector3> waypoints, bool fly, float finalTolerance, TimeSpan timeout)
+    {
+        navmeshIpc.Stop();
+        _directMovement.Start(waypoints, fly, finalTolerance, timeout);
+        MovementStartedAt = DateTime.Now;
+    }
+
+    private static float GetFinalTolerance(DestinationData destination) =>
+        Math.Clamp(destination.StopDistance * 0.5f, 0.15f, 0.5f);
 
     private void Restart(DestinationData destination)
     {
@@ -322,6 +414,10 @@ internal sealed class MovementController
     private void PrepareNavigation(EMovementType type, uint? dataId, Vector3 to, NavigationOptions options, bool useNavmesh)
     {
         ResetPathfinding();
+        _directMovement.Stop();
+        _partialInProgress = false;
+        _partialFollowupAttempts = 0;
+        _directFallbackUsed = false;
 
         // a new destination supersedes any pending retry
         _previousDestinationData = null;
@@ -378,6 +474,14 @@ internal sealed class MovementController
             return;
         }
 
+        if (!fly && Vector3.Distance(playerPosition.Value, to) < Destination.StopDistance &&
+            MathF.Abs(playerPosition.Value.Y - to.Y) <= Destination.VerticalStopDistance)
+        {
+            logger.LogInformation("Already within stop distance of {Destination}, skipping pathfinding", Destination);
+            MovementStartedAt = DateTime.Now;
+            return;
+        }
+
         Vector3 startPosition = playerPosition.Value;
         if (fly && aetheryteData.CalculateDistance(startPosition, clientState.TerritoryType,
             EAetheryteLocation.CoerthasCentralHighlandsCampDragonhead) < 11f)
@@ -398,15 +502,21 @@ internal sealed class MovementController
 
     public void NavigateTo(EMovementType type, uint? dataId, List<Vector3> to, NavigationOptions options)
     {
+        if (to.Count == 0)
+            return;
+
         bool fly = options.Fly || condition[ConditionFlag.Diving];
-        if (fly && options.Land && to.Count > 0)
+        if (fly && options.Land)
             to[^1] = to[^1] with { Y = to[^1].Y + 2.6f };
 
         NavigationOptions effective = options with { Fly = fly };
         PrepareNavigation(type, dataId, to[^1], effective, useNavmesh: false);
 
         logger.LogInformation("Moving to {Destination}", Destination);
-        navmeshIpc.MoveTo(to, fly);
+        if (navmeshIpc.InternalName == "Navex")
+            StartDirectMovement(to, fly, GetFinalTolerance(Destination), TimeSpan.FromSeconds(20));
+        else
+            navmeshIpc.MoveTo(to, fly);
         MovementStartedAt = DateTime.Now;
     }
 
@@ -536,6 +646,8 @@ internal sealed class MovementController
 
     public void Stop()
     {
+        _directMovement.Stop();
+        _partialInProgress = false;
         navmeshIpc.Stop();
         ResetPathfinding();
         Destination = null;
@@ -611,6 +723,321 @@ internal sealed class MovementController
         public PathfindingFailedException(string message, Exception innerException)
             : base(message, innerException)
         {
+        }
+    }
+
+    /// <summary>
+    ///     Follows explicit waypoints using movement input hooks instead of navmesh pathfinding, mirroring how
+    ///     vnavmesh's Path.MoveTo follows a supplied point list without re-planning.
+    /// </summary>
+    private sealed unsafe class DirectMovementRunner : IDisposable
+    {
+        private delegate bool RMIWalkIsInputEnabledDelegate(void* self);
+
+        private delegate void RMIWalkDelegate(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft,
+            byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk);
+
+        private delegate void RMIFlyDelegate(void* self, FlyInput* result);
+
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        private struct FlyInput
+        {
+            [FieldOffset(0)] public float Forward;
+            [FieldOffset(4)] public float Left;
+            [FieldOffset(8)] public float Up;
+            [FieldOffset(12)] public float Turn;
+            [FieldOffset(16)] public float Rotation;
+            [FieldOffset(20)] public byte DirectionReference;
+            [FieldOffset(21)] public bool HasMovementInput;
+        }
+
+        private readonly IObjectTable _objectTable;
+        private readonly ICondition _condition;
+        private readonly List<Vector3> _waypoints = [];
+
+        [Signature("E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C")]
+        private readonly RMIWalkIsInputEnabledDelegate _rmiWalkIsInputEnabled1 = null!;
+
+        [Signature("E8 ?? ?? ?? ?? 84 C0 75 03 88 47 3F")]
+        private readonly RMIWalkIsInputEnabledDelegate _rmiWalkIsInputEnabled2 = null!;
+
+        [Signature("E8 ?? ?? ?? ?? 80 7B 3E 00 48 8D 3D", DetourName = nameof(RMIWalkDetour))]
+        private readonly Hook<RMIWalkDelegate> _rmiWalkHook = null!;
+
+        [Signature("E8 ?? ?? ?? ?? 0F B6 0D ?? ?? ?? ?? B8", DetourName = nameof(RMIFlyDetour))]
+        private readonly Hook<RMIFlyDelegate> _rmiFlyHook = null!;
+
+        private Vector3 _desiredPosition;
+        private bool _fly;
+        private bool _holdPosition;
+        private float _finalTolerance = 0.2f;
+        private float _bestWaypointDistance;
+        private DateTime _lastProgressAtUtc;
+        private DateTime _nextStuckJumpAtUtc;
+        private DateTime _deadlineUtc;
+
+        public DirectMovementRunner(IGameInteropProvider gameInteropProvider,
+            IObjectTable objectTable, ICondition condition)
+        {
+            _objectTable = objectTable;
+            _condition = condition;
+            gameInteropProvider.InitializeFromAttributes(this);
+        }
+
+        public bool IsActive { get; private set; }
+        public bool HasFailed { get; private set; }
+        public string? FailureReason { get; private set; }
+        public bool UserInterrupted { get; private set; }
+
+        private bool Enabled
+        {
+            get => _rmiWalkHook.IsEnabled;
+            set
+            {
+                if (value == _rmiWalkHook.IsEnabled)
+                    return;
+
+                if (value)
+                {
+                    _rmiWalkHook.Enable();
+                    _rmiFlyHook.Enable();
+                }
+                else
+                {
+                    _rmiWalkHook.Disable();
+                    _rmiFlyHook.Disable();
+                }
+            }
+        }
+
+        public void Start(List<Vector3> waypoints, bool fly, float finalTolerance, TimeSpan timeout)
+        {
+            Stop();
+            if (waypoints.Count == 0)
+                return;
+
+            _waypoints.AddRange(waypoints);
+            _fly = fly;
+            _finalTolerance = finalTolerance;
+            _desiredPosition = waypoints[0];
+            _holdPosition = false;
+            HasFailed = false;
+            FailureReason = null;
+            UserInterrupted = false;
+
+            DateTime now = DateTime.UtcNow;
+            _bestWaypointDistance = float.MaxValue;
+            _lastProgressAtUtc = now;
+            _nextStuckJumpAtUtc = now;
+            _deadlineUtc = now.Add(timeout);
+
+            IsActive = true;
+            Enabled = true;
+        }
+
+        public void Stop()
+        {
+            Enabled = false;
+            _waypoints.Clear();
+            IsActive = false;
+            _holdPosition = false;
+            HasFailed = false;
+            FailureReason = null;
+            UserInterrupted = false;
+        }
+
+        public void Dispose()
+        {
+            Enabled = false;
+            _rmiWalkHook.Dispose();
+            _rmiFlyHook.Dispose();
+        }
+
+        public void Update()
+        {
+            if (!IsActive)
+                return;
+
+            IGameObject? player = _objectTable.LocalPlayer ?? _objectTable[0];
+            if (player == null)
+                return;
+
+            bool advancedWaypoint = false;
+            while (_waypoints.Count > 1 && Vector3.Distance(player.Position, _waypoints[0]) <= 0.8f)
+            {
+                _waypoints.RemoveAt(0);
+                advancedWaypoint = true;
+            }
+
+            if (_waypoints.Count == 0)
+            {
+                Stop();
+                return;
+            }
+
+            _desiredPosition = _waypoints[0];
+            DateTime now = DateTime.UtcNow;
+            float distance = Vector3.Distance(player.Position, _desiredPosition);
+            _holdPosition = _waypoints.Count == 1 && distance <= _finalTolerance;
+
+            if (advancedWaypoint)
+            {
+                _bestWaypointDistance = distance;
+                _lastProgressAtUtc = now;
+            }
+            else if (distance < _bestWaypointDistance - 0.4f)
+            {
+                _bestWaypointDistance = distance;
+                _lastProgressAtUtc = now;
+            }
+
+            if (now >= _deadlineUtc)
+            {
+                Fail("Direct movement timed out before reaching target");
+                return;
+            }
+
+            if (!_holdPosition && !_fly && !_condition[ConditionFlag.InFlight] &&
+                !_condition[ConditionFlag.Diving])
+            {
+                TimeSpan sinceProgress = now - _lastProgressAtUtc;
+                if (sinceProgress > TimeSpan.FromSeconds(6))
+                {
+                    Fail("Direct movement stuck without making progress");
+                    return;
+                }
+
+                if (sinceProgress > TimeSpan.FromSeconds(2) && now >= _nextStuckJumpAtUtc)
+                {
+                    ActionManager.Instance()->UseAction(ActionType.GeneralAction, 2);
+                    _nextStuckJumpAtUtc = now.AddSeconds(1.5);
+                }
+            }
+        }
+
+        private void Fail(string reason)
+        {
+            Stop();
+            HasFailed = true;
+            FailureReason = reason;
+        }
+
+        private static float NormalizeAngle(float r)
+        {
+            while (r < -MathF.PI)
+                r += 2 * MathF.PI;
+            while (r > MathF.PI)
+                r -= 2 * MathF.PI;
+            return r;
+        }
+
+        private void RMIWalkDetour(void* self, float* sumLeft, float* sumForward, float* sumTurnLeft,
+            byte* haveBackwardOrStrafe, byte* a6, byte bAdditiveUnk)
+        {
+            _rmiWalkHook.Original(self, sumLeft, sumForward, sumTurnLeft, haveBackwardOrStrafe, a6, bAdditiveUnk);
+            if (!IsActive || _holdPosition)
+                return;
+
+            if (*sumLeft != 0f || *sumForward != 0f)
+            {
+                UserInterrupted = true;
+                return;
+            }
+
+            bool movementAllowed = bAdditiveUnk == 0 &&
+                                   _rmiWalkIsInputEnabled1(self) &&
+                                   _rmiWalkIsInputEnabled2(self);
+            if (!movementAllowed)
+                return;
+
+            IGameObject? player = _objectTable.LocalPlayer ?? _objectTable[0];
+            if (player == null)
+                return;
+
+            float dx = _desiredPosition.X - player.Position.X;
+            float dz = _desiredPosition.Z - player.Position.Z;
+            if (dx * dx + dz * dz < 0.0004f)
+                return;
+
+            float dirH = MathF.Atan2(dx, dz);
+            float refDir = player.Rotation;
+            CameraManager* cameraManager = CameraManager.Instance();
+            Camera* activeCamera = cameraManager != null ? cameraManager->GetActiveCamera() : null;
+            bool isCameraOrientationActive = *(byte*)((byte*)self + 0x3F) != 0;
+            bool isCameraRelativeMode = *(byte*)((byte*)self + 0x3E) != 0;
+            if (activeCamera != null &&
+                (isCameraOrientationActive ||
+                 (isCameraRelativeMode && activeCamera->ZoomMode != CameraZoomMode.FirstPerson)))
+                refDir = activeCamera->DirH + MathF.PI;
+
+            float relH = NormalizeAngle(dirH - refDir);
+            *sumLeft = MathF.Sin(relH);
+            *sumForward = MathF.Cos(relH);
+            *haveBackwardOrStrafe = 0;
+        }
+
+        private void RMIFlyDetour(void* self, FlyInput* result)
+        {
+            _rmiFlyHook.Original(self, result);
+            if (!IsActive || _holdPosition)
+                return;
+
+            if (result->Forward != 0f || result->Left != 0f || result->Up != 0f)
+            {
+                UserInterrupted = true;
+                return;
+            }
+
+            if (_condition[ConditionFlag.BeingMoved] || _condition[ConditionFlag.WatchingCutscene])
+                return;
+
+            IGameObject? player = _objectTable.LocalPlayer ?? _objectTable[0];
+            if (player == null)
+                return;
+
+            Vector3 dist = _desiredPosition - player.Position;
+            if (dist.LengthSquared() < 0.0004f)
+                return;
+
+            Vector3 worldDir = Vector3.Normalize(dist);
+            (float sinYaw, float cosYaw) = MathF.SinCos(player.Rotation);
+            float localX = (worldDir.X * cosYaw) - (worldDir.Z * sinYaw);
+            float localZ = (worldDir.X * sinYaw) + (worldDir.Z * cosYaw);
+            Vector3 localDir = new(localX, worldDir.Y, localZ);
+
+            result->DirectionReference = 0;
+            result->HasMovementInput = false;
+            result->Turn = 0f;
+
+            float horizSq = (localDir.X * localDir.X) + (localDir.Z * localDir.Z);
+            if (horizSq < 1e-8f)
+            {
+                result->Forward = 1f;
+                result->Left = 0f;
+                result->Up = 0f;
+                result->Rotation = localDir.Y >= 0f ? -(MathF.PI * 0.5f) : MathF.PI * 0.5f;
+                return;
+            }
+
+            float yzLen = MathF.Sqrt((localDir.Y * localDir.Y) + (localDir.Z * localDir.Z));
+            if (yzLen <= 1e-5f)
+            {
+                result->Forward = 0f;
+                result->Left = localDir.X >= 0f ? 1f : -1f;
+                result->Up = 0f;
+                result->Rotation = 1e-5f;
+                return;
+            }
+
+            float forward = localDir.Z >= 0f ? yzLen : -yzLen;
+            float pitch = forward > 0f ? MathF.Atan2(-localDir.Y, localDir.Z) : MathF.Atan2(localDir.Y, -localDir.Z);
+            if (MathF.Abs(pitch) < 1e-5f)
+                pitch = 1e-5f;
+
+            result->Forward = forward;
+            result->Left = localDir.X;
+            result->Up = 0f;
+            result->Rotation = pitch;
         }
     }
 }

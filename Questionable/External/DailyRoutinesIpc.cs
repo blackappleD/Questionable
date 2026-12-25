@@ -25,30 +25,30 @@ internal sealed class DailyRoutinesIpc : IDisposable
     /// <summary>Modules that must be turned OFF during automation (they conflict with QST).</summary>
     private static readonly string[] ModulesToDisable =
     [
-        "AutoTalkSkip",
-        "AutoCutsceneSkip",
-        "OptimizedInteraction"
+        "m_3bfdc4dd",
+        "m_166f835b",
+        "m_d9a80fa2"
     ];
 
     private readonly Dictionary<string, bool> _conflictModulesDisabledByUs = new();
 
     private static readonly string[] ModulesToEnable =
     [
-        "AutoSnipeQuest",
-        "AutoCancelNPCEmote",
-        "IgnoreTransparencyWait",
-        "IgnoreTurnAndLookAtWait"
+        "m_29ce6559",
+        "m_3db1c7ab",
+        "m_0cc9a41e",
+        "m_e069f15e"
     ];
 
     private static readonly Dictionary<string, string> ModuleDisplayNames = new()
     {
-        { "AutoTalkSkip", "自动跳过对话" },
-        { "AutoCutsceneSkip", "自动跳过过场动画" },
-        { "OptimizedInteraction", "游戏原生交互优化" },
-        { "AutoSnipeQuest", "自动完成观察任务" },
-        { "AutoCancelNPCEmote", "自动取消NPC情感动作播放" },
-        { "IgnoreTransparencyWait", "自动取消NPC淡入淡出等待" },
-        { "IgnoreTurnAndLookAtWait", "自动取消NPC转身及视线调整等待" }
+        { "m_3bfdc4dd", "自动跳过对话" },
+        { "m_166f835b", "自动跳过过场动画" },
+        { "m_d9a80fa2", "游戏原生交互优化" },
+        { "m_29ce6559", "自动完成观察任务" },
+        { "m_3db1c7ab", "自动取消NPC情感动作播放" },
+        { "m_0cc9a41e", "自动取消NPC淡入淡出等待" },
+        { "m_e069f15e", "自动取消NPC转身及视线调整等待" }
     };
 
     private static string GetModuleDisplayName(string module) =>
@@ -115,14 +115,16 @@ internal sealed class DailyRoutinesIpc : IDisposable
     {
         foreach (string module in ModulesToDisable)
         {
-            if (_conflictModulesDisabledByUs.ContainsKey(module))
+            bool? enabled = IsModuleEnabled(module);
+            if (enabled != true)
                 continue;
 
-            bool? enabled = IsModuleEnabled(module);
-            if (enabled == true)
+            bool added = !_conflictModulesDisabledByUs.ContainsKey(module);
+            _conflictModulesDisabledByUs[module] = true;
+            UnloadModule(module);
+
+            if (added)
             {
-                UnloadModule(module);
-                _conflictModulesDisabledByUs[module] = true;
                 NotifyUser(
                     _LF("DailyRoutines {0} has been temporarily disabled to avoid conflicts with Questionable.",
                         GetModuleDisplayName(module)));
@@ -135,14 +137,16 @@ internal sealed class DailyRoutinesIpc : IDisposable
     {
         foreach (string module in ModulesToEnable)
         {
-            if (_modulesEnabledByUs.ContainsKey(module))
+            bool? enabled = IsModuleEnabled(module);
+            if (enabled != false)
                 continue;
 
-            bool? enabled = IsModuleEnabled(module);
-            if (enabled == false)
+            bool added = !_modulesEnabledByUs.ContainsKey(module);
+            _modulesEnabledByUs[module] = true;
+            LoadModule(module);
+
+            if (added)
             {
-                LoadModule(module);
-                _modulesEnabledByUs[module] = true;
                 NotifyUser(
                     _LF("DailyRoutines {0} has been temporarily enabled for Questionable.", GetModuleDisplayName(module)));
                 _logger.LogInformation("Enabled DailyRoutines {Module} module for Questionable automation", module);
@@ -155,25 +159,41 @@ internal sealed class DailyRoutinesIpc : IDisposable
         if (!IPCSubscriber.IsInstalled(PluginName))
             return;
 
-        foreach (string module in _conflictModulesDisabledByUs.Keys)
+        foreach (string module in _conflictModulesDisabledByUs.Keys.ToList())
         {
+            if (IsModuleEnabled(module) == true)
+            {
+                _conflictModulesDisabledByUs.Remove(module);
+                continue;
+            }
+
             LoadModule(module);
+            if (IsModuleEnabled(module) != true)
+                continue;
+
+            _conflictModulesDisabledByUs.Remove(module);
             NotifyUser(
                 _LF("DailyRoutines {0} has been re-enabled.", GetModuleDisplayName(module)));
             _logger.LogInformation("Re-enabled DailyRoutines {Module} module", module);
         }
 
-        _conflictModulesDisabledByUs.Clear();
-
-        foreach (string module in _modulesEnabledByUs.Keys)
+        foreach (string module in _modulesEnabledByUs.Keys.ToList())
         {
+            if (IsModuleEnabled(module) == false)
+            {
+                _modulesEnabledByUs.Remove(module);
+                continue;
+            }
+
             UnloadModule(module);
+            if (IsModuleEnabled(module) != false)
+                continue;
+
+            _modulesEnabledByUs.Remove(module);
             NotifyUser(
                 _LF("DailyRoutines {0} has been disabled.", GetModuleDisplayName(module)));
             _logger.LogInformation("Disabled DailyRoutines {Module} module (restoring original state)", module);
         }
-
-        _modulesEnabledByUs.Clear();
     }
 
     private bool? IsModuleEnabled(string module)

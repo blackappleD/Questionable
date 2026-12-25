@@ -32,6 +32,7 @@ internal sealed class NavmeshIpc : Ipc
     public Version? Version => Current.Version;
     public override bool IsReady() => Current.IsReady();
     public bool IsPathRunning => Current.IsPathRunning;
+    public bool LastPathfindWasPartial => Current.LastPathfindWasPartial;
     public bool IsSimpleMovePathfindInProgress => Current.IsSimpleMovePathfindInProgress;
     public void Stop() => Current.Stop();
 
@@ -61,6 +62,7 @@ internal sealed class NavmeshIpc : Ipc
     string InternalName { get; }
     Version? Version { get; }
     bool IsPathRunning { get; }
+    bool LastPathfindWasPartial { get; }
     bool IsSimpleMovePathfindInProgress { get; }
     Version? GetVersion();
     bool IsReady();
@@ -111,6 +113,8 @@ internal sealed class NavmeshIpc : Ipc
     }
 
     public bool IsPathRunning => IpcInvoke.SafeFunc(() => _pathIsRunning.InvokeFunc(), fallback: false);
+
+    public bool LastPathfindWasPartial => false;
 
     public bool IsSimpleMovePathfindInProgress =>
         IpcInvoke.SafeFunc(() => _simpleMovePathfindInProgress.InvokeFunc(), fallback: false);
@@ -189,6 +193,7 @@ internal sealed class NavmeshIpc : Ipc
     private const int Ready = 2;
     private const int Arrived = 5;
     private const int PlanFailed = 8;
+    private const float MaxPartialEndpointDistance = 12f;
 
     private readonly ILogger<NavexIpc> _logger;
     private readonly object _syncRoot = new();
@@ -237,6 +242,8 @@ internal sealed class NavmeshIpc : Ipc
     public override bool IsReady() =>
         IpcInvoke.SafeFunc(() => GetVersion() != null && _isNavReady.InvokeFunc(), fallback: false);
 
+    public bool LastPathfindWasPartial { get; private set; }
+
     public bool IsPathRunning
     {
         get
@@ -269,9 +276,11 @@ internal sealed class NavmeshIpc : Ipc
     public async Task<List<Vector3>> Pathfind(Vector3 localPlayerPosition, Vector3 targetPosition, bool fly,
         CancellationToken cancellationToken)
     {
+        LastPathfindWasPartial = false;
         CancelReadyPlan();
         ulong planId = 0;
         bool readyForExecution = false;
+        bool replannedPartialEndpoint = false;
         try
         {
             planId = _planCreate.InvokeFunc(localPlayerPosition, targetPosition, GetNavigationMode(fly), 0.25f);
@@ -302,9 +311,32 @@ internal sealed class NavmeshIpc : Ipc
                             _readyPlanId = planId;
                             _readyWaypoints = waypoints;
                         }
+                        LastPathfindWasPartial = replannedPartialEndpoint;
                         readyForExecution = true;
                         return [localPlayerPosition, .. waypoints];
                     case PlanFailed:
+                        List<Vector3> partialWaypoints = info.Waypoints ?? [];
+                        if (!replannedPartialEndpoint && partialWaypoints.Count > 0)
+                        {
+                            Vector3 partialEnd = partialWaypoints[^1];
+                            float remainingDistance = Vector3.Distance(partialEnd, targetPosition);
+                            if (remainingDistance <= MaxPartialEndpointDistance)
+                            {
+                                replannedPartialEndpoint = true;
+                                _logger.LogInformation(
+                                    "Navex returned partial route ({Count} points) ending {Distance:F1}m from target; re-planning to reachable endpoint {Endpoint}",
+                                    partialWaypoints.Count, remainingDistance, partialEnd);
+
+                                ReleasePlan(planId);
+                                planId = _planCreate.InvokeFunc(localPlayerPosition, partialEnd,
+                                    GetNavigationMode(fly), 0.25f);
+                                lock (_syncRoot)
+                                    _planningPlanId = planId;
+                                if (planId == 0)
+                                    return [];
+                                continue;
+                            }
+                        }
                         return [];
                     default:
                         throw new InvalidOperationException($"Navex plan {planId} ended in state {info.State}");
