@@ -87,11 +87,14 @@ internal sealed class PluginConfigComponent
             {
                 ECombatModule.AeAssist,
                 new("AE Assist",
-                    "AEAssistV3",
+                    "AEAssist4",
                     string.Empty,
+                    new("https://github.com/AEAssistDev/AEAssist"),
+                    new("https://github.com/AEAssistDev/AEAssist/releases/latest/download/pluginmaster.json"),
                     null,
                     null,
-                    null)
+                    null,
+                    ["AEAssistV3"])
             }
         }.AsReadOnly();
 
@@ -838,7 +841,9 @@ internal sealed class PluginConfigComponent
     private IExposedPlugin? FindInstalledPlugin(PluginInfo pluginInfo, bool requireLoaded = true)
     {
         return _pluginInterface.InstalledPlugins.FirstOrDefault(x =>
-            string.Equals(x.InternalName, pluginInfo.InternalName, StringComparison.OrdinalIgnoreCase)
+            (string.Equals(x.InternalName, pluginInfo.InternalName, StringComparison.OrdinalIgnoreCase) ||
+             (pluginInfo.AlternateInternalNames != null &&
+              pluginInfo.AlternateInternalNames.Contains(x.InternalName, StringComparer.OrdinalIgnoreCase)))
             && (!requireLoaded || x.IsLoaded));
     }
 
@@ -937,7 +942,8 @@ internal sealed class PluginConfigComponent
         Uri? DalamudRepositoryUri,
         string? ConfigCommand = null,
         List<PluginDetailInfo>? DetailsToCheck = null,
-        string[]? AlternateRepositoryUrls = null)
+        string[]? AlternateRepositoryUrls = null,
+        string[]? AlternateInternalNames = null)
     {
         public IReadOnlyList<string> RepositoryUrls
         {

@@ -27,7 +27,11 @@ internal sealed class MoveExecutor
     private readonly MovementController _movementController = movementController;
     private readonly IObjectTable _objectTable = objectTable;
     private readonly IServiceProvider _serviceProvider = serviceProvider;
+
+    /// <summary>Upper bound for re-attempting an interrupted movement before giving up (each attempt takes >= 2s).</summary>
+    private const int MaxMovementRestartAttempts = 10;
     private bool _canRestart;
+    private int _restartAttempts;
     private Vector3 _destination;
 
     private (MountStep.MountExecutor Executor, MountStep.MountTask Task)? _mountBeforeMovement;
@@ -35,6 +39,9 @@ internal sealed class MoveExecutor
 
     private Action? _startAction;
     private (MountStep.UnmountExecutor Executor, MountStep.UnmountTask Task)? _unmountBeforeMovement;
+
+    /// <summary>How many times this movement has been interrupted and restarted (still far from the destination).</summary>
+    public int RestartAttempts => _restartAttempts;
 
     public override ETaskResult Update()
     {
@@ -55,16 +62,28 @@ internal sealed class MoveExecutor
             Vector3.Distance(_objectTable[0]!.Position, _destination) >
             (Task.StopDistance ?? QuestStep.DefaultStopDistance) + 5f)
         {
-            _canRestart = false;
-            if (_clientState.TerritoryType == Task.TerritoryId)
+            if (_clientState.TerritoryType != Task.TerritoryId)
             {
-                _logger.LogInformation("Looks like movement was interrupted, re-attempting to move");
+                _logger.LogInformation(
+                    "Looks like movement was interrupted, do nothing since we're in a different territory now");
+            }
+            else if (_restartAttempts < MaxMovementRestartAttempts)
+            {
+                // Movement can be interrupted several times during a long run (getting hit, a cast, etc.); keep
+                // re-attempting instead of declaring the destination reached while we're still far away from it.
+                _restartAttempts++;
+                _logger.LogInformation("Looks like movement was interrupted, re-attempting to move (attempt {Attempt}/{Max}, at {Position}, {Distance:F1} yalms from destination)",
+                    _restartAttempts, MaxMovementRestartAttempts, _objectTable[0]!.Position,
+                    Vector3.Distance(_objectTable[0]!.Position, _destination));
                 _startAction();
                 return ETaskResult.StillRunning;
             }
-
-            _logger.LogInformation(
-                "Looks like movement was interrupted, do nothing since we're in a different territory now");
+            else
+            {
+                _logger.LogWarning(
+                    "Movement was interrupted {Attempt} times, giving up on reaching {Destination}",
+                    _restartAttempts, _destination);
+            }
         }
 
         return ETaskResult.TaskComplete;
@@ -108,6 +127,7 @@ internal sealed class MoveExecutor
             StopDistance = Task.StopDistance,
             VerticalStopDistance = Task.IgnoreDistanceToObject ? float.MaxValue : null,
             Land = Task.Land,
+            FallbackWaypoints = Task.FallbackWaypoints,
         };
         if (!Task.DisableNavmesh)
             _startAction = () => _movementController.NavigateTo(EMovementType.Quest, Task.DataId, _destination, options);
@@ -118,6 +138,7 @@ internal sealed class MoveExecutor
     protected override bool Start()
     {
         _canRestart = Task.RestartNavigation;
+        _restartAttempts = 0;
         _destination = Task.Destination;
 
 

@@ -40,12 +40,13 @@ internal sealed class BossModIpc
         { EPreset.NormalMovement, new("Questionable - Normal Movement", "NormalMovement") }
     }.AsReadOnly();
     private readonly ICallGateSubscriber<bool> _clearPreset = pluginInterface.GetIpcSubscriber<bool>($"{PluginName}.Presets.ClearActive");
+    private readonly ICallGateSubscriber<bool> _obstacleMapClearTempMap =
+        pluginInterface.GetIpcSubscriber<bool>($"{PluginName}.ObstacleMap.ClearTempMap");
 
     private readonly ICallGateSubscriber<string, bool, bool> _createPreset = pluginInterface.GetIpcSubscriber<string, bool, bool>($"{PluginName}.Presets.Create");
     private readonly ICallGateSubscriber<string?> _getActivePreset = pluginInterface.GetIpcSubscriber<string?>($"{PluginName}.Presets.GetActive");
     private readonly ICallGateSubscriber<string, string?> _getPreset = pluginInterface.GetIpcSubscriber<string, string?>($"{PluginName}.Presets.Get");
     private readonly ICallGateSubscriber<string, bool> _setPreset = pluginInterface.GetIpcSubscriber<string, bool>($"{PluginName}.Presets.SetActive");
-    private readonly ICallGateSubscriber<bool> _clearTempObstacleMap = pluginInterface.GetIpcSubscriber<bool>($"{PluginName}.ObstacleMap.ClearTempMap");
     private readonly ICallGateSubscriber<string, bool> _deletePreset = pluginInterface.GetIpcSubscriber<string, bool>($"{PluginName}.Presets.Delete");
     private readonly ICallGateSubscriber<IReadOnlyList<string>, bool, IReadOnlyList<string>> _configuration =
         pluginInterface.GetIpcSubscriber<IReadOnlyList<string>, bool, IReadOnlyList<string>>($"{PluginName}.Configuration");
@@ -60,6 +61,7 @@ internal sealed class BossModIpc
     private bool _enableQuestBattlesOverridden;
     private bool _bossmodRebornDetected;
     private bool _bossmodDetected;
+    private bool? _aiToggledByQuesting;
 
     public bool IsSupported() => IpcInvoke.SafeFunc(() => _getPreset.HasFunction, fallback: false);
     public bool BossModRebornDetected()
@@ -213,13 +215,68 @@ internal sealed class BossModIpc
         ClearActivePresets();
     }
 
+    /// <summary>
+    ///     Keeps BossMod's AI out of the way while questing outside of duties (it would pick overworld mobs and
+    ///     walk towards them instead of following the quest path). Inside a duty instance the AI is enabled again
+    ///     as its mechanic dodging is needed there.
+    /// </summary>
+    public void UpdateAiForQuesting(uint territoryId, bool isFighting = false)
+    {
+        if (!IsSupported())
+            return;
+
+        bool inDuty = territoryData.IsDutyInstance(territoryId);
+        if (inDuty || isFighting)
+        {
+            if (_aiToggledByQuesting == true)
+                return;
+
+            logger.LogInformation(isFighting && !inDuty
+                ? "Quest combat started, enabling BossMod AI for dodging"
+                : "Questing inside a duty instance, enabling BossMod AI");
+            ProcessBossModCommand("/vbmai on", "/bmrai on");
+            _aiToggledByQuesting = true;
+        }
+        else
+        {
+            if (_aiToggledByQuesting == false)
+                return;
+
+            logger.LogInformation("Questing outside of duties, disabling BossMod AI");
+            ProcessBossModCommand("/vbmai off", "/bmrai off");
+            _aiToggledByQuesting = false;
+        }
+    }
+
+    public void RestoreAiAfterQuesting()
+    {
+        if (_aiToggledByQuesting != false)
+            return;
+
+        logger.LogInformation("Restoring BossMod AI after questing");
+        ProcessBossModCommand("/vbmai on", "/bmrai on");
+        _aiToggledByQuesting = null;
+    }
+
+    /// <summary>
+    ///     BossMod (original) uses <c>/vbmai</c>; BossModReborn renamed its commands to <c>/bmrai</c> (and
+    ///     <c>/bmr</c>). Sending the wrong one is silently ignored, so the AI would stay on and keep moving the
+    ///     player towards enemies while QST is trying to pathfind - Navex then treats that movement as manual user
+    ///     input and cancels the quest route.
+    /// </summary>
+    private void ProcessBossModCommand(string command, string rebornCommand) =>
+        commandManager.ProcessCommand(IsReborn ? rebornCommand : command);
+
     public void ClearObstacleMaps()
     {
-        // BossMod Reborn has no clear-maps command, only the temporary obstacle map can be dropped
         if (IsReborn)
-            IpcInvoke.SafeFunc(() => _clearTempObstacleMap.InvokeFunc(), fallback: false);
-        else
-            commandManager.ProcessCommand("/vbm clear-maps");
+        {
+            // BossModReborn has no "/bmr clear-maps" command; clearing the temporary obstacle map is exposed via IPC.
+            IpcInvoke.SafeFunc(() => _obstacleMapClearTempMap.InvokeFunc(), fallback: false);
+            return;
+        }
+
+        commandManager.ProcessCommand("/vbm clear-maps");
     }
 
     private void ConfigureZoneForQuestBattle()

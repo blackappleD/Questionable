@@ -132,6 +132,7 @@ internal static class Interact
         ICondition condition,
         IObjectTable objectTable,
         ClassJobUtils classJobUtils,
+        QuestController questController,
         //DalamudInitializer dalamudInitializer,
         ILogger<DoInteract> logger)
         : TaskExecutor<Task>, IConditionChangeAware
@@ -155,6 +156,22 @@ internal static class Interact
 
         public override ETaskResult Update()
         {
+            // While in combat the game rejects interactions, and forcing the target onto the quest object would
+            // leave the target on the NPC while the enemies keep hitting us (and the interaction would be
+            // treated as completed without ever happening). Resolve the fight first; the interrupted step is
+            // re-queued afterwards and the interaction is retried once we're out of combat.
+            // This has to happen before the _continueAt early-out: when the previous step left us in combat (e.g. a
+            // mounted dismount in the middle of a fight) we'd otherwise sit here idle for the whole cooldown.
+            // An interaction that is already confirmed (dialog opened) is allowed to finish.
+            if (condition[ConditionFlag.InCombat] &&
+                _interactionState != EInteractionState.InteractionConfirmed &&
+                EzThrottler.Throttle("InteractInCombatInterrupt", 1000))
+            {
+                logger.LogInformation("In combat before interacting with {DataId}, resolving combat first", Task.DataId);
+                questController.InterruptQueueWithCombat();
+                return ETaskResult.StillRunning;
+            }
+
             if (DateTime.Now <= _continueAt)
                 return ETaskResult.StillRunning;
 
@@ -251,6 +268,7 @@ internal static class Interact
                 }
             }
 
+            // (in-combat check is done at the top of Update, before the cooldown early-out)
             IGameObject? gameObject = gameFunctions.FindObjectByDataId(Task.DataId);
             //if (gameObject == null || !gameObject.IsTargetable || !HasAnyMarker(gameObject))
             if (gameObject == null)
@@ -405,6 +423,7 @@ internal static class Interact
         protected override bool Start()
         {
             InteractionType = Task.InteractionType;
+            _interactionState = EInteractionState.None;
 
             _needsFacing = true;
             IGameObject? gameObject = gameFunctions.FindObjectByDataId(Task.DataId);

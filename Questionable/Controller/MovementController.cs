@@ -39,6 +39,8 @@ internal sealed class MovementController
     private const int MaxPartialFollowupAttempts = 4;
     private const float PartialFollowupTimeoutSeconds = 20f;
     private const float DirectShortRangeMaxDistance = 12f;
+    private const float DirectDropDownMaxDistance = 120f;
+    private const int MaxDropDownAttempts = 3;
 
     private CancellationTokenSource? _cancellationTokenSource;
     private Task<List<Vector3>>? _pathfindTask;
@@ -49,6 +51,8 @@ internal sealed class MovementController
     private int _partialFollowupAttempts;
     private DateTime _partialFollowupDeadline;
     private bool _directFallbackUsed;
+    private bool _dropDownFallbackActive;
+    private int _dropDownAttempts;
     public ICommandManager CommandManager { get; } = commandManager;
 
     public bool IsNavmeshReady
@@ -83,6 +87,7 @@ internal sealed class MovementController
     }
 
     public bool IsPathfinding => _pathfindTask is { IsCompleted: false } || _navmeshRetryTimeout != null;
+    public string NavmeshPluginName => navmeshIpc.InternalName;
     public DestinationData? Destination { get; set; }
     public DateTime MovementStartedAt { get; private set; } = DateTime.Now;
     public int BuiltNavmeshPercent => navmeshIpc.GetBuildProgress();
@@ -102,10 +107,48 @@ internal sealed class MovementController
         if (_directMovement.HasFailed)
         {
             string failureReason = _directMovement.FailureReason ?? "Direct movement failed";
+            if (_dropDownFallbackActive && Destination != null && !Destination.IsFlying)
+            {
+                // We walked towards a lower destination to drop off a ledge that the navmesh does not connect.
+                // If we did not make it (blocked / timed out), try pathfinding again from wherever we ended up.
+                _dropDownFallbackActive = false;
+                logger.LogInformation(
+                    "Walking towards the lower destination did not reach it ({Reason}); retrying pathfinding from the current position",
+                    failureReason);
+                _directMovement.Stop();
+                NavigateTo(Destination);
+                return;
+            }
+
+            if (Destination?.TolerateDirectMovementFailure == true)
+            {
+                // Jump() only uses direct movement to get closer to the jump destination; the jump action itself
+                // is what matters, so getting stuck here should not abort the whole quest.
+                logger.LogWarning("Direct movement ended without reaching {Destination}: {Reason}; continuing",
+                    Destination.Position, failureReason);
+                Stop();
+                return;
+            }
+
+            if (Destination is { FallbackWaypoints: { Count: > 0 } fallbackWaypoints })
+            {
+                Vector3 destinationPosition = Destination.Position;
+                logger.LogWarning(
+                    "Direct movement failed: {Reason}; trying fallback route with {Count} waypoints to {Destination}",
+                    failureReason, fallbackWaypoints.Count, destinationPosition);
+                Destination = Destination with { FallbackWaypoints = null };
+                StartDirectMovement([.. fallbackWaypoints, destinationPosition], Destination.IsFlying,
+                    GetFinalTolerance(Destination), TimeSpan.FromSeconds(30));
+                return;
+            }
+
             logger.LogWarning("Direct movement failed: {Reason}", failureReason);
             Stop();
             throw new PathfindingFailedException(failureReason);
         }
+
+        if (_dropDownFallbackActive && !_directMovement.IsActive)
+            _dropDownFallbackActive = false;
 
         if (_directMovement.UserInterrupted)
         {
@@ -161,7 +204,8 @@ internal sealed class MovementController
                 {
                     if (!Destination.IsFlying && condition[ConditionFlag.InFlight])
                     {
-                        chatGui.Print(_L("vnavmesh was not able to find a path. Attempting to land, then trying again."),
+                        chatGui.Print(_LF("{0} was not able to find a path. Attempting to land, then trying again.",
+                            navmeshIpc.InternalName),
                             CommandHandler.MessageTag, CommandHandler.TagColor);
                         _previousDestinationData = Destination;
                         _landAndRetryTimeout = DateTime.Now.AddSeconds(10);
@@ -185,11 +229,32 @@ internal sealed class MovementController
                         return;
                     }
 
+                    // The destination can be on a different height layer (e.g. a target circle below a cliff that is
+                    // only reachable by jumping up, so the navmesh does not connect the two). Navex then finds no
+                    // route at all. Walk directly towards the lower destination so we drop down, then pathfind again.
+                    if (navmeshIpc.InternalName == "Navex" && !Destination.IsFlying && fallbackPlayerPos != null &&
+                        fallbackPlayerPos.Value.Y - Destination.Position.Y > Destination.VerticalStopDistance &&
+                        fallbackPlayerPos.Value.DistanceTo_XZ(Destination.Position) <= DirectDropDownMaxDistance &&
+                        _dropDownAttempts < MaxDropDownAttempts)
+                    {
+                        _dropDownAttempts++;
+                        _dropDownFallbackActive = true;
+                        logger.LogInformation(
+                            "No navmesh path to lower destination {Destination} ({Height:F1} yalms below); walking towards it to drop down (attempt {Attempt}/{Max})",
+                            Destination.Position, fallbackPlayerPos.Value.Y - Destination.Position.Y,
+                            _dropDownAttempts, MaxDropDownAttempts);
+                        ResetPathfinding();
+                        StartDirectMovement([Destination.Position], fly: false, GetFinalTolerance(Destination),
+                            TimeSpan.FromSeconds(15));
+                        return;
+                    }
+
                     Stop();
                     throw new PathfindingFailedException("Pathfinding complete, got 0 points");
                 }
 
                 List<Vector3> navPoints = pathfindResult.Skip(1).ToList();
+                _dropDownAttempts = 0;
                 Vector3 start = objectTable[0]?.Position ?? navPoints[0];
                 if (Destination.IsFlying && !condition[ConditionFlag.InFlight] && condition[ConditionFlag.Mounted])
                 {
@@ -418,6 +483,9 @@ internal sealed class MovementController
         _partialInProgress = false;
         _partialFollowupAttempts = 0;
         _directFallbackUsed = false;
+        _dropDownFallbackActive = false;
+        if (Destination == null || Vector3.Distance(Destination.Position, to) > 0.5f)
+            _dropDownAttempts = 0;
 
         // a new destination supersedes any pending retry
         _previousDestinationData = null;
@@ -434,7 +502,11 @@ internal sealed class MovementController
             options.StopDistance ?? (QuestStep.DefaultStopDistance - 0.2f),
             options.Fly, options.Sprint,
             options.VerticalStopDistance ?? DefaultVerticalInteractionDistance,
-            options.Land, useNavmesh);
+            options.Land, useNavmesh)
+        {
+            TolerateDirectMovementFailure = options.TolerateDirectMovementFailure,
+            FallbackWaypoints = options.FallbackWaypoints,
+        };
         MovementStartedAt = DateTime.MaxValue;
     }
 
@@ -648,6 +720,8 @@ internal sealed class MovementController
     {
         _directMovement.Stop();
         _partialInProgress = false;
+        _dropDownFallbackActive = false;
+        _dropDownAttempts = 0;
         navmeshIpc.Stop();
         ResetPathfinding();
         Destination = null;
@@ -677,6 +751,8 @@ internal sealed class MovementController
         public int NavmeshCalculations { get; set; }
         public List<Vector3> PartialRoute { get; } = [];
         public LastWaypointData? LastWaypoint { get; set; }
+        public bool TolerateDirectMovementFailure { get; init; }
+        public IReadOnlyList<Vector3>? FallbackWaypoints { get; init; }
 
         public bool ShouldRecalculateNavmesh() => NavmeshCalculations < 10;
     }
@@ -698,6 +774,8 @@ internal sealed class MovementController
         public float? StopDistance { get; init; }
         public float? VerticalStopDistance { get; init; }
         public bool Land { get; init; }
+        public bool TolerateDirectMovementFailure { get; init; }
+        public IReadOnlyList<Vector3>? FallbackWaypoints { get; init; }
         public static NavigationOptions FromDestinationData(DestinationData destData) =>
             new()
             {
@@ -705,7 +783,9 @@ internal sealed class MovementController
                 Sprint = destData.CanSprint,
                 StopDistance = destData.StopDistance,
                 VerticalStopDistance = destData.VerticalStopDistance,
-                Land = destData.Land
+                Land = destData.Land,
+                TolerateDirectMovementFailure = destData.TolerateDirectMovementFailure,
+                FallbackWaypoints = destData.FallbackWaypoints
             };
     }
 
@@ -753,6 +833,7 @@ internal sealed class MovementController
 
         private readonly IObjectTable _objectTable;
         private readonly ICondition _condition;
+        private bool _legacyMoveMode;
         private readonly List<Vector3> _waypoints = [];
 
         [Signature("E8 ?? ?? ?? ?? 84 C0 75 10 38 43 3C")]
@@ -781,8 +862,12 @@ internal sealed class MovementController
         {
             _objectTable = objectTable;
             _condition = condition;
+            RefreshMoveMode();
             gameInteropProvider.InitializeFromAttributes(this);
         }
+
+        private void RefreshMoveMode() =>
+            _legacyMoveMode = Svc.GameConfig.UiControl.TryGetUInt("MoveMode", out uint moveMode) && moveMode == 1;
 
         public bool IsActive { get; private set; }
         public bool HasFailed { get; private set; }
@@ -830,6 +915,7 @@ internal sealed class MovementController
             _lastProgressAtUtc = now;
             _nextStuckJumpAtUtc = now;
             _deadlineUtc = now.Add(timeout);
+            RefreshMoveMode();
 
             IsActive = true;
             Enabled = true;
@@ -963,11 +1049,9 @@ internal sealed class MovementController
             float refDir = player.Rotation;
             CameraManager* cameraManager = CameraManager.Instance();
             Camera* activeCamera = cameraManager != null ? cameraManager->GetActiveCamera() : null;
-            bool isCameraOrientationActive = *(byte*)((byte*)self + 0x3F) != 0;
-            bool isCameraRelativeMode = *(byte*)((byte*)self + 0x3E) != 0;
-            if (activeCamera != null &&
-                (isCameraOrientationActive ||
-                 (isCameraRelativeMode && activeCamera->ZoomMode != CameraZoomMode.FirstPerson)))
+            bool useCameraReference = activeCamera != null &&
+                (!_legacyMoveMode || activeCamera->ZoomMode != CameraZoomMode.FirstPerson);
+            if (useCameraReference)
                 refDir = activeCamera->DirH + MathF.PI;
 
             float relH = NormalizeAngle(dirH - refDir);

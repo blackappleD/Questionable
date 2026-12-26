@@ -135,13 +135,16 @@ internal sealed class DalamudInitializer : IDisposable
         catch (MovementController.PathfindingFailedException e)
         {
             _logger.LogError(e, $"PathfindingFailedException NeverFly:{_configuration.Advanced.NeverFly}");
+            string navmeshPluginName = _movementController.NavmeshPluginName;
             if (_configuration.Advanced.NeverFly)
-                _chatGui.PrintError(_L("vnavmesh was not able to find a path. This may be due to the " +
+                _chatGui.PrintError(_LF("{0} was not able to find a path. This may be due to the " +
                     "'Disable flying' setting in QST config > Advanced. Please uncheck this if you expected this " +
-                    "to run fine.") + $" {e.Message}", CommandHandler.MessageTag, CommandHandler.TagColor);
+                    "to run fine.", navmeshPluginName) + $" {e.Message}",
+                    CommandHandler.MessageTag, CommandHandler.TagColor);
             else
-                _chatGui.PrintError(_LF("vnavmesh was not able to find a path! Please report this to " +
-                    "Questionable developers. {0}", _questController.CurrentQuest?.ToString() ?? "") + $" {e.Message}",
+                _chatGui.PrintError(_LF("{0} was not able to find a path! Please report this to " +
+                    "Questionable developers.", navmeshPluginName) +
+                    $" {_questController.CurrentQuest?.ToString() ?? ""} {e.Message}",
                     CommandHandler.MessageTag, CommandHandler.TagColor);
             _questController.Stop(_L("Pathfinding failed"));
         }

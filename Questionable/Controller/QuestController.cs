@@ -7,11 +7,14 @@ using Dalamud.Game.Text.SeStringHandling;
 using ECommons.ExcelServices;
 using ECommons.GameFunctions;
 using ECommons.UIHelpers.AddonMasterImplementations;
+using Questionable.External;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Questionable.Controller.Steps.Common;
+using Questionable.Controller.CombatModules;
 using Questionable.Controller.Steps.Interactions;
+using Questionable.Controller.Steps.Movement;
 using Questionable.Controller.Steps.Shared;
 using Questionable.Model.Common;
 using Questionable.Model.Questing;
@@ -68,6 +71,9 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     /// <summary>Player must move at least this many world-units for the auto-refresh "progress" check to fire.</summary>
     private const float AutoRefreshProgressMoveThreshold = 0.5f;
 
+    /// <summary>Extra distance beyond the stop distance within which we still consider ourselves "at the destination" when mounted in combat.</summary>
+    private const float CombatDismountMargin = 3f;
+
     /// <summary>Consecutive deaths on the same quest step before death handling gives up and stops.</summary>
     private const int MaxConsecutiveDeaths = 5;
 
@@ -88,6 +94,8 @@ internal sealed class QuestController : MiniTaskController<QuestController>
     private readonly ILogger<QuestController> _logger;
     private readonly MovementController _movementController;
     private readonly IObjectTable _objectTable;
+    private readonly AeAssistModule? _aeAssistModule;
+    private readonly BossModIpc _bossModIpc;
 
     private readonly Lock _progressLock = new();
     private readonly QuestData _questData;
@@ -166,9 +174,13 @@ internal sealed class QuestController : MiniTaskController<QuestController>
         ICommandManager commandManager,
         SinglePlayerDutyConfigComponent singlePlayerDutyConfigComponent,
         StopConditionComponent stopConditionComponent,
-        AlliedSocietyQuestFunctions alliedSocietyQuestFunctions)
+        AlliedSocietyQuestFunctions alliedSocietyQuestFunctions,
+        IEnumerable<ICombatModule> combatModules,
+        BossModIpc bossModIpc)
         : base(chatGui, condition, serviceProvider, interruptHandler, dataManager, logger)
     {
+        _aeAssistModule = combatModules.OfType<AeAssistModule>().FirstOrDefault();
+        _bossModIpc = bossModIpc;
         _clientState = clientState;
         _objectTable = objectTable;
         _gameFunctions = gameFunctions;
@@ -321,6 +333,31 @@ internal sealed class QuestController : MiniTaskController<QuestController>
         _lastAutoRefresh = DateTime.Now;
     }
 
+    /// <summary>
+    ///     Whether we've arrived at (or are not travelling to) the current step's destination. While still on the
+    ///     way there we keep the mount and prioritize reaching the quest target instead of stopping to fight.
+    /// </summary>
+    protected override bool IsNearCurrentDestination()
+    {
+        ITask? currentTask = _taskQueue.CurrentTaskExecutor?.CurrentTask;
+        if (currentTask == null)
+            return false;
+
+        if (currentTask is not MoveTask moveTask)
+            return true;
+
+        Vector3? playerPosition = _objectTable[0]?.Position;
+        if (playerPosition == null)
+            return false;
+
+        float stopDistance = moveTask.StopDistance ?? QuestStep.DefaultStopDistance;
+        return Vector3.Distance(playerPosition.Value, moveTask.Destination) <= stopDistance + CombatDismountMargin;
+    }
+
+    /// <summary>True while we're still on our way to the current MoveTo destination (i.e. not near it yet).</summary>
+    private bool IsTravellingToDestination()
+        => _taskQueue.CurrentTaskExecutor?.CurrentTask is MoveTask && !IsNearCurrentDestination();
+
     public void Update()
     {
         unsafe
@@ -376,6 +413,67 @@ internal sealed class QuestController : MiniTaskController<QuestController>
             if (!_taskQueue.AllTasksComplete)
                 StopAllDueToConditionFailed("ESC pressed");
         }
+
+        // Overworld enemies do not dismount us when they hit; dismount so we can fight back (a mounted player
+        // cannot use actions). Two cases:
+        //  (a) we've reached the destination and are about to interact there;
+        //  (b) we're still travelling, but the mount keeps getting knocked off its path (monster stuns/knockbacks
+        //      cancel the navmesh plan again and again) - staying mounted means we can neither move nor fight back,
+        //      so dismount and let the combat module clear the mobs that are blocking the path.
+        // Special quest mounts (magitek armor) are excluded.
+        bool dismountToInteract = IsNearCurrentDestination() &&
+            _taskQueue.CurrentTaskExecutor?.ShouldInterruptOnDamage() == true;
+        bool dismountBecauseTravelBlocked = IsTravellingToDestination() &&
+            _taskQueue.CurrentTaskExecutor is MoveExecutor { RestartAttempts: > 0 };
+        if (IsRunning &&
+            _condition[ConditionFlag.Mounted] &&
+            _condition[ConditionFlag.InCombat] &&
+            GameFunctions.GetMountId() is not (Mount128Module.MountId or Mount147Module.MountId) &&
+            (dismountToInteract || dismountBecauseTravelBlocked) &&
+            EzThrottler.Throttle("DismountInCombat", 1000))
+        {
+            if (dismountBecauseTravelBlocked)
+            {
+                _logger.LogInformation(
+                    "Mounted travel keeps getting interrupted in combat, dismounting to clear the mobs blocking the path");
+                _gameFunctions.Unmount();
+                InterruptQueueWithCombat(forceCombat: true);
+            }
+            else
+            {
+                _logger.LogInformation("In combat while mounted, dismounting to fight back");
+                _gameFunctions.Unmount();
+            }
+        }
+
+        // Target selection belongs to QST while questing (quest objects / enemies attacking us); AE Assist's own
+        // auto target selection would keep switching the target, so turn it off during automation and restore it
+        // once we've stopped. BossMod's AI is disabled outside of duties (it would pick overworld mobs and walk
+        // towards them) and enabled again inside duty instances for mechanic dodging.
+        if (IsRunning || AutomationType != EAutomationType.Manual)
+        {
+            _aeAssistModule?.DisableTargetSelectorWhileQuesting();
+            // BossMod AI is off while merely travelling in the overworld (it would walk towards mobs and its
+            // movement input makes Navex cancel our route), but as soon as QST has decided to fight (a combat task
+            // is active) turn it on so it can handle dodging; duties keep it on for the whole instance.
+            bool isFighting = _taskQueue.CurrentTaskExecutor?.CurrentTask is Combat.Task;
+            _bossModIpc.UpdateAiForQuesting(_clientState.TerritoryType, isFighting);
+        }
+        else
+        {
+            _aeAssistModule?.RestoreTargetSelectorAfterQuesting();
+            _bossModIpc.RestoreAiAfterQuesting();
+        }
+
+        // While still on the way to the current destination we do not clear mobs for any reason; AE Assist's
+        // rotation would keep rooting us on foot (stalling the movement) and pull us into fights. Stop it until
+        // we've arrived, then it is resumed and combat can be resolved at the destination. While mounted AE cannot
+        // use actions at all, so leave the rotation running and keep riding instead of stopping it.
+        if (IsRunning && _condition[ConditionFlag.InCombat] && IsTravellingToDestination() &&
+            !_condition[ConditionFlag.Mounted])
+            _aeAssistModule?.SuppressWhileTravelling();
+        else
+            _aeAssistModule?.ResumeAfterTravelling();
 
         // check level stop condition
         // stops immediately instead of quest stop after completion of quest

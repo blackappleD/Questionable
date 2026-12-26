@@ -366,6 +366,8 @@ internal sealed class NavmeshIpc : Ipc
         if (TryExecuteReadyPlan(position))
             return;
 
+        _logger.LogInformation("Navex ready plan not executable, falling back to per-waypoint route ({Count} points)",
+            position.Count);
         Stop();
         StartRoute(position, fly, 0.25f);
     }
@@ -423,6 +425,12 @@ internal sealed class NavmeshIpc : Ipc
     {
         if (Version != null)
         {
+            if (_logger.IsEnabled(LogLevel.Debug))
+            {
+                string caller = string.Join(" <- ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(3)
+                    .Select(f => $"{f.GetMethod()?.DeclaringType?.Name}.{f.GetMethod()?.Name}"));
+                _logger.LogDebug("Stopping Navex movement (caller: {Caller})", caller);
+            }
             IpcInvoke.SafeAction(() => _moveStop.InvokeAction(), _logger,
                 "Could not stop navigating via Navex {Version}", Version);
         }
@@ -525,6 +533,19 @@ internal sealed class NavmeshIpc : Ipc
             return;
 
         NavexPlanInfo info = GetPlanInfo(activePlanId);
+        int remainingRoute;
+        lock (_syncRoot)
+            remainingRoute = _route.Count;
+        if (info.State == Arrived)
+            _logger.LogDebug(
+                "Navex plan {PlanId} ended: state={State}, pathStatus={PathStatus}, step={Step}/{Total}, action={Action}, destination={Destination}, remainingRoute={Remaining}",
+                activePlanId, info.State, info.PathStatus, info.CurrentStep, info.TotalSteps, info.CurrentAction,
+                info.Destination, remainingRoute);
+        else
+            _logger.LogInformation(
+                "Navex plan {PlanId} ended: state={State}, pathStatus={PathStatus}, step={Step}/{Total}, action={Action}, destination={Destination}, remainingRoute={Remaining}",
+                activePlanId, info.State, info.PathStatus, info.CurrentStep, info.TotalSteps, info.CurrentAction,
+                info.Destination, remainingRoute);
         bool continueRoute;
         lock (_syncRoot)
         {

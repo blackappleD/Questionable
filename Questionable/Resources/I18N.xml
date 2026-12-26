@@ -5306,12 +5306,25 @@
   <Entry>
     <!-- Found in: Controller\MovementController.cs -->
     <!-- Found in: ../Questionable/Controller/MovementController.cs -->
-    <Key>vnavmesh was not able to find a path. Attempting to land, then trying again.</Key>
-    <Value lang="en">vnavmesh was not able to find a path. Attempting to land, then trying again.</Value>
-    <Value lang="ja-jp">vnavmeshが経路を見つけられませんでした。着地を試みてから再試行します。</Value>
-    <Value lang="zh-cn">vnavmesh 无法找到路径。准备着陆后重试尝试。</Value>
-    <Value lang="zh-tw">vnavmesh 無法找到路徑。準備著陸後重試嘗試。</Value>
-    <!--<Value lang="ko">vnavmesh가 경로를 찾을 수 없습니다. 착지한 후 다시 시도합니다.</Value>-->
+    <Key>{0} was not able to find a path. Attempting to land, then trying again.</Key>
+    <Value lang="en">{0} was not able to find a path. Attempting to land, then trying again.</Value>
+    <Value lang="ja-jp">{0}が経路を見つけられませんでした。着地を試みてから再試行します。</Value>
+    <Value lang="zh-cn">{0} 无法找到路径。将尝试着陆后再次寻路。</Value>
+    <Value lang="zh-tw">{0} 無法找到路徑。將嘗試著陸後重新尋路。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: DalamudInitializer.cs -->
+    <Key>{0} was not able to find a path. This may be due to the 'Disable flying' setting in QST config &gt; Advanced. Please uncheck this if you expected this to run fine.</Key>
+    <Value lang="en">{0} was not able to find a path. This may be due to the 'Disable flying' setting in QST config &gt; Advanced. Please uncheck this if you expected this to run fine.</Value>
+    <Value lang="zh-cn">{0} 无法找到路径。这可能是由于 Questionable 设置的「高级」页面中的“禁用飞行”选项导致的。如果你希望此步骤正常运行，请取消勾选该选项。</Value>
+    <Value lang="zh-tw">{0} 無法找到路徑。這可能是由於 Questionable 設定的「進階」頁面中的「停用飛行」選項所導致。若你希望此步驟正常執行，請取消勾選該選項。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: DalamudInitializer.cs -->
+    <Key>{0} was not able to find a path! Please report this to Questionable developers.</Key>
+    <Value lang="en">{0} was not able to find a path! Please report this to Questionable developers.</Value>
+    <Value lang="zh-cn">{0} 无法找到路径！请将此问题报告给 Questionable 开发者。</Value>
+    <Value lang="zh-tw">{0} 無法找到路徑！請將此問題回報給 Questionable 開發者。</Value>
   </Entry>
   <Entry>
     <!-- Found in: Model/EExpansionVersion.cs -->

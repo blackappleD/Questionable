@@ -192,6 +192,16 @@
           "description": "If true, will go to the position in a straight line instead of using pathfinding",
           "type": "boolean"
         },
+        "FallbackWaypoints": {
+          "description": "If direct movement (DisableNavmesh) gets stuck, walk through these waypoints in order before continuing to the Position",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "https://qstxiv.github.io/schema/common-vector3.json"
+          }
+        },
         "Mount": {
           "type": [
             "boolean",

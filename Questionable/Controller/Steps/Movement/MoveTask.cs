@@ -14,7 +14,8 @@ internal sealed record MoveTask
     bool Land = false,
     bool IgnoreDistanceToObject = false,
     bool RestartNavigation = true,
-    EInteractionType InteractionType = EInteractionType.None) : ITask
+    EInteractionType InteractionType = EInteractionType.None,
+    IReadOnlyList<Vector3>? FallbackWaypoints = null) : ITask
 {
     public MoveTask(QuestStep step, Vector3 destination)
         : this(step.TerritoryId,
@@ -28,7 +29,8 @@ internal sealed record MoveTask
             step.Land == true,
             step.IgnoreDistanceToObject == true,
             step.RestartNavigationIfCancelled != false,
-            step.InteractionType)
+            step.InteractionType,
+            step.FallbackWaypoints)
     {
     }
 

@@ -54,6 +54,8 @@ internal static class Jump
             movementController.NavigateTo(EMovementType.Quest, Task.DataId, [Task.JumpDestination.Position], new()
             {
                 StopDistance = Task.JumpDestination.StopDistance ?? stopDistance,
+                // The jump itself does the work; walking toward the jump destination is best-effort only.
+                TolerateDirectMovementFailure = true,
             });
             framework.RunOnTick(() =>
                 {

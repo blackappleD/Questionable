@@ -42,6 +42,13 @@ public sealed class QuestStep
 
     public bool Disabled { get; set; }
     public bool DisableNavmesh { get; set; }
+
+    /// <summary>
+    ///     If set and direct movement (DisableNavmesh) gets stuck, walk through these waypoints in order before
+    ///     continuing to <see cref="Position" />.
+    /// </summary>
+    [JsonConverter(typeof(VectorListConverter))]
+    public List<Vector3>? FallbackWaypoints { get; set; }
     public bool? Mount { get; set; }
     public bool? Fly { get; set; }
     public bool? Land { get; set; }

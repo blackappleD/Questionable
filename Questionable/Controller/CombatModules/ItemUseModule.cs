@@ -76,6 +76,7 @@ internal sealed class ItemUseModule(IServiceProvider serviceProvider, ICondition
             {
                 logger.LogInformation("Too far from target, moving closer");
                 movementController.NavigateTo(EMovementType.Combat, nextTarget.BaseId, nextTarget.Position, new() { StopDistance = 3f });
+                EnsureRotationRunning();
                 _continueAt = DateTime.Now.AddSeconds(1);
                 return;
             }
@@ -125,6 +126,20 @@ internal sealed class ItemUseModule(IServiceProvider serviceProvider, ICondition
     }
 
     public bool CanAttack(IBattleNpc target) => _delegate!.CanAttack(target);
+
+    /// <summary>
+    ///     Makes sure the rotation keeps running while we're approaching the target (otherwise the player just
+    ///     walks up to the mob without attacking). Assigned proactively in Start() as well, since the first Update()
+    ///     may see a different target than the item-use target and never reach the branch that starts the rotation.
+    /// </summary>
+    private void EnsureRotationRunning()
+    {
+        if (_isDoingRotation || _combatData == null)
+            return;
+
+        _isDoingRotation = true;
+        _delegate!.Start(_combatData);
+    }
 
     private unsafe bool ShouldUseItem(IGameObject gameObject)
     {
