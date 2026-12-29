@@ -375,14 +375,18 @@ internal sealed class MovementController
                 return;
             }
 
-            if (Destination is { IsFlying: true } && condition[ConditionFlag.Swimming])
+            // Diving uses a flying route even without a mount. Restarting it as ground movement would
+            // request another flying route while the player is still underwater.
+            if (Destination is { IsFlying: true } && !condition[ConditionFlag.Diving] &&
+                condition[ConditionFlag.Swimming])
             {
                 logger.LogInformation("Flying but swimming, restarting as non-flying path...");
                 Restart(Destination);
                 return;
             }
 
-            if (Destination is { IsFlying: true } && !condition[ConditionFlag.Mounted])
+            if (Destination is { IsFlying: true } && !condition[ConditionFlag.Diving] &&
+                !condition[ConditionFlag.Mounted])
             {
                 logger.LogInformation("Flying but not mounted, restarting as non-flying path...");
                 Restart(Destination);

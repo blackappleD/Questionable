@@ -164,9 +164,12 @@ internal static class Interact
             // mounted dismount in the middle of a fight) we'd otherwise sit here idle for the whole cooldown.
             // An interaction that is already confirmed (dialog opened) is allowed to finish.
             if (condition[ConditionFlag.InCombat] &&
-                _interactionState != EInteractionState.InteractionConfirmed &&
-                EzThrottler.Throttle("InteractInCombatInterrupt", 1000))
+                _interactionState != EInteractionState.InteractionConfirmed)
             {
+                // Throttle queue insertion, never the guard against interacting during combat.
+                if (!EzThrottler.Throttle("InteractInCombatInterrupt", 1000))
+                    return ETaskResult.StillRunning;
+
                 logger.LogInformation("In combat before interacting with {DataId}, resolving combat first", Task.DataId);
                 questController.InterruptQueueWithCombat();
                 return ETaskResult.StillRunning;

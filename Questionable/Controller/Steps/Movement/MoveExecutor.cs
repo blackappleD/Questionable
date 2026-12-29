@@ -40,9 +40,6 @@ internal sealed class MoveExecutor
     private Action? _startAction;
     private (MountStep.UnmountExecutor Executor, MountStep.UnmountTask Task)? _unmountBeforeMovement;
 
-    /// <summary>How many times this movement has been interrupted and restarted (still far from the destination).</summary>
-    public int RestartAttempts => _restartAttempts;
-
     public override ETaskResult Update()
     {
         if (UpdateMountState() is { } mountStateResult)
@@ -83,6 +80,9 @@ internal sealed class MoveExecutor
                 _logger.LogWarning(
                     "Movement was interrupted {Attempt} times, giving up on reaching {Destination}",
                     _restartAttempts, _destination);
+                // Never advance to an interaction while still far away in combat.
+                if (_condition[ConditionFlag.InCombat])
+                    return ETaskResult.End;
             }
         }
 

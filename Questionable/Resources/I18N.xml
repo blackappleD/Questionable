@@ -7456,6 +7456,13 @@
   </Entry>
   <Entry>
     <!-- Found in: ../Questionable/Controller/QuestController.cs -->
+    <Key>In combat at an interruptible task, dismounting before interaction</Key>
+    <Value lang="en">In combat at an interruptible task, dismounting before interaction</Value>
+    <Value lang="zh-cn">执行可中断的任务时进入战斗，先下坐骑再交互。</Value>
+    <Value lang="zh-tw">執行可中斷的任務時進入戰鬥，先下坐騎再互動。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/QuestController.cs -->
     <Key>Reached or exceeded target level {0}.</Key>
     <Value lang="en">Reached or exceeded target level {0}.</Value>
     <Value lang="ja-jp">目標レベル {0} に到達または超過しました。</Value>

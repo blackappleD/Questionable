@@ -69,6 +69,13 @@ internal sealed class EventInfoComponent
             new DateTime(2026, 12, 31, 14, 59, 0, DateTimeKind.Utc),
             StartsAtUtc: new DateTime(2026, 12, 17, 8, 0, 0, DateTimeKind.Utc)
         ),
+        // Heavensturn 2027 (羊佑织梦降神节)
+        new(
+            $"{_T<Lumina.Excel.Sheets.JournalGenre>(238)} 2027",
+            [new QuestId(5377)],
+            AtDailyReset(2027, 1, 18),
+            StartsAtUtc: new DateTime(2026, 12, 31, 15, 0, 0, DateTimeKind.Utc)
+        ),
     ];
 
     public bool ShouldDraw => configuration.General.ShowIncompleteSeasonalEvents && EventQuests.Any(IsIncomplete);

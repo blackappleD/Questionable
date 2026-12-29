@@ -346,6 +346,11 @@ internal sealed class QuestController : MiniTaskController<QuestController>
         if (currentTask is not MoveTask moveTask)
             return true;
 
+        // Passing a waypoint is not arrival at an interaction, even at zero distance.
+        if (_clientState.TerritoryType != moveTask.TerritoryId ||
+            moveTask.InteractionType is EInteractionType.WalkTo or EInteractionType.None or EInteractionType.Dive)
+            return false;
+
         Vector3? playerPosition = _objectTable[0]?.Position;
         if (playerPosition == null)
             return false;
@@ -414,36 +419,16 @@ internal sealed class QuestController : MiniTaskController<QuestController>
                 StopAllDueToConditionFailed("ESC pressed");
         }
 
-        // Overworld enemies do not dismount us when they hit; dismount so we can fight back (a mounted player
-        // cannot use actions). Two cases:
-        //  (a) we've reached the destination and are about to interact there;
-        //  (b) we're still travelling, but the mount keeps getting knocked off its path (monster stuns/knockbacks
-        //      cancel the navmesh plan again and again) - staying mounted means we can neither move nor fight back,
-        //      so dismount and let the combat module clear the mobs that are blocking the path.
-        // Special quest mounts (magitek armor) are excluded.
-        bool dismountToInteract = IsNearCurrentDestination() &&
-            _taskQueue.CurrentTaskExecutor?.ShouldInterruptOnDamage() == true;
-        bool dismountBecauseTravelBlocked = IsTravellingToDestination() &&
-            _taskQueue.CurrentTaskExecutor is MoveExecutor { RestartAttempts: > 0 };
-        if (IsRunning &&
-            _condition[ConditionFlag.Mounted] &&
-            _condition[ConditionFlag.InCombat] &&
+        // A route restart (including a loading screen) says nothing about aggro.
+        // Finish travelling first. The interaction executor queues combat and retries after disengaging.
+        if (IsRunning && _condition[ConditionFlag.InCombat] && _condition[ConditionFlag.Mounted] &&
+            _taskQueue.CurrentTaskExecutor?.CurrentTask is not MoveTask &&
+            _taskQueue.CurrentTaskExecutor?.ShouldInterruptOnDamage() == true &&
             GameFunctions.GetMountId() is not (Mount128Module.MountId or Mount147Module.MountId) &&
-            (dismountToInteract || dismountBecauseTravelBlocked) &&
             EzThrottler.Throttle("DismountInCombat", 1000))
         {
-            if (dismountBecauseTravelBlocked)
-            {
-                _logger.LogInformation(
-                    "Mounted travel keeps getting interrupted in combat, dismounting to clear the mobs blocking the path");
-                _gameFunctions.Unmount();
-                InterruptQueueWithCombat(forceCombat: true);
-            }
-            else
-            {
-                _logger.LogInformation("In combat while mounted, dismounting to fight back");
-                _gameFunctions.Unmount();
-            }
+            _logger.LogInformation("{Message}", _L("In combat at an interruptible task, dismounting before interaction"));
+            _gameFunctions.Unmount();
         }
 
         // Target selection belongs to QST while questing (quest objects / enemies attacking us); AE Assist's own
