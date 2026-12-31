@@ -441,7 +441,9 @@ internal sealed class QuestController : MiniTaskController<QuestController>
             // BossMod AI is off while merely travelling in the overworld (it would walk towards mobs and its
             // movement input makes Navex cancel our route), but as soon as QST has decided to fight (a combat task
             // is active) turn it on so it can handle dodging; duties keep it on for the whole instance.
-            bool isFighting = _taskQueue.CurrentTaskExecutor?.CurrentTask is Combat.Task;
+            // Keep BossMod from moving us or clearing the weakened target during item use.
+            bool isFighting = _taskQueue.CurrentTaskExecutor?.CurrentTask is Combat.Task &&
+                              !_combatController.IsUsingItemOnWeakenedTarget;
             _bossModIpc.UpdateAiForQuesting(_clientState.TerritoryType, isFighting);
         }
         else

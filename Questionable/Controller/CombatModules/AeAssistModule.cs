@@ -22,6 +22,7 @@ internal sealed class AeAssistModule
     private bool _active;
     private bool _isV4;
     private bool _suppressedForTravel;
+    private bool _pausedForItem;
     private bool _targetSelectorDisabledForQuesting;
 
     public bool CanHandleFight(CombatController.CombatData combatData)
@@ -72,8 +73,34 @@ internal sealed class AeAssistModule
         return true;
     }
 
+    // Stop() normally leaves AE4 running between fights. An item cast needs a real pause.
+    public bool TryPauseForItem()
+    {
+        if (!_isV4 || !_active)
+            return false;
+
+        if (!_pausedForItem)
+        {
+            chatFunctions.ExecuteCommand("/ae stop");
+            _pausedForItem = true;
+        }
+
+        return true;
+    }
+
+    public void ResumeAfterItem()
+    {
+        if (!_pausedForItem)
+            return;
+
+        _pausedForItem = false;
+        if (!_suppressedForTravel)
+            chatFunctions.ExecuteCommand("/ae start");
+    }
+
     public bool Stop()
     {
+        ResumeAfterItem();
         if (!_active)
             return true;
 

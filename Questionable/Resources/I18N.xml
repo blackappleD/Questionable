@@ -8833,4 +8833,46 @@
     <Value lang="ja-jp">回避距離（最大）</Value>
     <Value lang="zh-tw">最大身位距離</Value>
   </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Item {0} confirmed on {1:X8}</Key>
+    <Value lang="en">Item {0} confirmed on {1:X8}</Value>
+    <Value lang="zh-cn">已确认对目标 {1:X8} 使用了道具 {0}。</Value>
+    <Value lang="zh-tw">已確認對目標 {1:X8} 使用了道具 {0}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Pausing for item {0} on {1:X8} ({2}/{3}, {4})</Key>
+    <Value lang="en">Pausing for item {0} on {1:X8} ({2}/{3}, {4})</Value>
+    <Value lang="zh-cn">暂停战斗，准备对目标 {1:X8} 使用道具 {0}（体力 {2}/{3}，条件 {4}）。</Value>
+    <Value lang="zh-tw">暫停戰鬥，準備對目標 {1:X8} 使用道具 {0}（體力 {2}/{3}，條件 {4}）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Using item {0} on {1:X8}, attempt {2}, selected={3}, accepted={4}</Key>
+    <Value lang="en">Using item {0} on {1:X8}, attempt {2}, selected={3}, accepted={4}</Value>
+    <Value lang="zh-cn">第 {2} 次尝试对目标 {1:X8} 使用道具 {0}，已选中目标={3}，已受理={4}。</Value>
+    <Value lang="zh-tw">第 {2} 次嘗試對目標 {1:X8} 使用道具 {0}，已選取目標={3}，已受理={4}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Item {0} not confirmed on {1} ({2:X8}) after {3} attempts, distance {4:F1}.</Key>
+    <Value lang="en">Item {0} not confirmed on {1} ({2:X8}) after {3} attempts, distance {4:F1}.</Value>
+    <Value lang="zh-cn">尝试 {3} 次后仍无法确认道具 {0} 是否对 {1}（{2:X8}）生效，当前距离为 {4:F1}。</Value>
+    <Value lang="zh-tw">嘗試 {3} 次後仍無法確認道具 {0} 是否對 {1}（{2:X8}）生效，目前距離為 {4:F1}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Missing quest item {0} for {1}.</Key>
+    <Value lang="en">Missing quest item {0} for {1}.</Value>
+    <Value lang="zh-cn">缺少对 {1} 使用的任务道具 {0}。</Value>
+    <Value lang="zh-tw">缺少對 {1} 使用的任務道具 {0}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/CombatModules/ItemUseModule.cs -->
+    <Key>Could not restart combat after using a quest item.</Key>
+    <Value lang="en">Could not restart combat after using a quest item.</Value>
+    <Value lang="zh-cn">使用任务道具后无法恢复战斗。</Value>
+    <Value lang="zh-tw">使用任務道具後無法恢復戰鬥。</Value>
+  </Entry>
 </I18N>

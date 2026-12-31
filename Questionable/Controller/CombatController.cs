@@ -74,6 +74,8 @@ internal sealed class CombatController : IDisposable
     }
 
     public bool IsRunning => _currentFight != null;
+    public bool IsUsingItemOnWeakenedTarget =>
+        _currentFight?.Module is ItemUseModule { WeakenedTargets.IsUsingItem: true };
 
     public void Dispose()
     {
@@ -114,6 +116,21 @@ internal sealed class CombatController : IDisposable
     {
         if (_currentFight == null)
             return EStatus.Complete;
+
+        // Check before the movement and stable-target gates. A weakened NPC can drop combat,
+        // lose its nameplate marker, or be deselected on every frame while still usable.
+        if (_currentFight.Module is ItemUseModule { WeakenedTargets: { } state } items)
+        {
+            if (state.TargetId == null && _targetManager.Target is IBattleNpc current &&
+                GetRawKillPriority(current).Priority > 0)
+                items.TrackTarget(current);
+
+            if (items.TryUseOnWeakenedTarget())
+            {
+                _wasInCombat |= _condition[ConditionFlag.InCombat];
+                return EStatus.InCombat;
+            }
+        }
 
         if (_movementController.IsPathfinding ||
             _movementController.IsPathRunning ||
@@ -328,6 +345,12 @@ internal sealed class CombatController : IDisposable
                 _currentFight.Data.SpawnType != EEnemySpawnType.FateEnemies)
                 return (null, _L("FATE mob"));
 
+            // Completed spawns are no longer quest pulls. GetKillPriority still adds our
+            // normal aggro bonus for a survivor targeting us or on our enmity list.
+            if (_currentFight.Module is ItemUseModule items &&
+                items.WeakenedTargets?.Completed(gameObject.GameObjectId) == true)
+                return (0, _L("Not part of quest"));
+
             Vector3 ownPosition = _objectTable[0]?.Position ?? Vector3.Zero;
             bool expectQuestMarker;
             if (_currentFight.Data.SpawnType == EEnemySpawnType.FinishCombatIfAny)
@@ -412,6 +435,8 @@ internal sealed class CombatController : IDisposable
             _logger.LogInformation("Setting target to {TargetName} ({TargetId:X8})", target.Name.ToString(),
                 target.GameObjectId);
             _targetManager.Target = target;
+            if (_currentFight?.Module is ItemUseModule items)
+                items.TrackTarget(target);
             MoveToTarget(target);
         }
     }
