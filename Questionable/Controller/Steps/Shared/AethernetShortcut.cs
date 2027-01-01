@@ -66,9 +66,15 @@ internal static class AethernetShortcut
         private bool _moving;
         private bool _teleported;
         private bool _triedMounting;
+        private DateTime _teleportedAt;
+        private DateTime _nextTeleportAt = DateTime.MinValue;
+        private int _teleportAttempts;
 
         protected override bool Start()
         {
+            _teleported = false;
+            _teleportAttempts = 0;
+            _nextTeleportAt = DateTime.MinValue;
             if (!Task.SkipConditions.Never)
             {
                 if (Task.SkipConditions.InSameTerritory &&
@@ -218,9 +224,36 @@ internal static class AethernetShortcut
 
         private void DoTeleport()
         {
-            logger.LogInformation("Using lifestream to teleport to {Destination}", Task.To);
-            lifestreamIpc.Teleport(Task.To);
-            _teleported = true;
+            if (condition[ConditionFlag.Mounted])
+            {
+                gameFunctions.Unmount();
+                _continueAt = DateTime.Now.AddSeconds(1);
+                return;
+            }
+
+            logger.LogInformation("{Message}", _LF("Using lifestream to teleport to {0} (attempt {1})", Task.To, _teleportAttempts + 1));
+            bool ok;
+            try
+            {
+                ok = lifestreamIpc.Teleport(Task.To);
+            }
+            catch (Exception e)
+            {
+                logger.LogWarning(e, "{Message}", _LF("Lifestream teleport to {0} threw an exception", Task.To));
+                ok = false;
+            }
+
+            _teleportAttempts++;
+            _nextTeleportAt = DateTime.Now.AddSeconds(3);
+            if (ok)
+            {
+                _teleported = true;
+                _teleportedAt = DateTime.Now;
+            }
+            else
+            {
+                logger.LogWarning("{Message}", _LF("Lifestream teleport to {0} was rejected", Task.To));
+            }
         }
 
         public override ETaskResult Update()
@@ -254,7 +287,9 @@ internal static class AethernetShortcut
 
             if (!_teleported)
             {
-                DoTeleport();
+                if (DateTime.Now >= _nextTeleportAt)
+                    DoTeleport();
+
                 return ETaskResult.StillRunning;
             }
 
@@ -264,25 +299,38 @@ internal static class AethernetShortcut
             if (position == null)
                 return ETaskResult.StillRunning;
 
+            bool arrived;
             if (aetheryteData.IsAirshipLanding(Task.To))
             {
-                if (aetheryteData.CalculateAirshipLandingDistance(position.Value, clientState.TerritoryType, Task.To) > 5)
-                    return ETaskResult.StillRunning;
+                arrived = aetheryteData.CalculateAirshipLandingDistance(position.Value, clientState.TerritoryType, Task.To) <= 5;
             }
             else if (aetheryteData.IsCityAetheryte(Task.To) || aetheryteData.IsGoldSaucerAetheryte(Task.To))
             {
-                if (aetheryteData.CalculateDistance(position.Value, clientState.TerritoryType, Task.To) > 20)
-                    return ETaskResult.StillRunning;
+                arrived = aetheryteData.CalculateDistance(position.Value, clientState.TerritoryType, Task.To) <= 20;
             }
             else
             {
                 // some overworld location (e.g. 'Tesselation (Lakeland)' would end up here
-                if (clientState.TerritoryType != aetheryteData.TerritoryIds[Task.To])
-                    return ETaskResult.StillRunning;
+                arrived = clientState.TerritoryType == aetheryteData.TerritoryIds[Task.To];
             }
 
+            if (arrived)
+                return ETaskResult.TaskComplete;
 
-            return ETaskResult.TaskComplete;
+            // Lifestream accepted the call but we never got there (or teleport silently failed): retry bounded times.
+            if (DateTime.Now - _teleportedAt > TimeSpan.FromSeconds(20))
+            {
+                if (_teleportAttempts >= 5)
+                    throw new TaskException(
+                        _LF("Aethernet teleport to {0} did not arrive after {1} attempts",
+                            Task.To, _teleportAttempts));
+
+                logger.LogWarning("{Message}", _LF("Aethernet teleport to {0} did not complete, retrying Lifestream", Task.To));
+                _teleported = false;
+                _nextTeleportAt = DateTime.MinValue;
+            }
+
+            return ETaskResult.StillRunning;
         }
 
         public override bool ShouldInterruptOnDamage() => true;

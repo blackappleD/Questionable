@@ -1,7 +1,7 @@
 ﻿{
   "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
   "Author": "liza",
-  "LastChecked": {"Username": "alydev", "Date": "2026-10-06"},
+  "LastChecked": {"Username": "QianChangUwU", "Date": "2026-12-31"},
   "QuestSequence": [
     {
       "Sequence": 0,
@@ -76,6 +76,7 @@
           "Fly": true,
           "Action": "Yellow Gulal",
           "GroundTarget": true,
+          "LandOnMount": true,
           "CompletionQuestVariablesFlags": [null, null, null, null, null, 32]
         },
         {
@@ -104,6 +105,7 @@
           "Fly": true,
           "Action": "Blue Gulal",
           "GroundTarget": true,
+          "LandOnMount": true,
           "CompletionQuestVariablesFlags": [null, null, null, null, null, 64]
         },
         {
@@ -132,6 +134,7 @@
           "Fly": true,
           "Action": "Red Gulal",
           "GroundTarget": true,
+          "LandOnMount": true,
           "CompletionQuestVariablesFlags": [null, null, null, null, null, 128]
         }
       ]

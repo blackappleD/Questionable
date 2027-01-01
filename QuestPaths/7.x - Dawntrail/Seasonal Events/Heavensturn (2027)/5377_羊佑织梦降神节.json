@@ -1,0 +1,172 @@
+﻿{
+  "$schema": "https://qstxiv.github.io/schema/quest-v1.json",
+  "Author": "QianChangUwU",
+  "QuestSequence": [
+    {
+      "Sequence": 0,
+      "Steps": [
+        {
+          "DataId": 1054679,
+          "Position": {
+            "X": 17.1968,
+            "Y": 45.656,
+            "Z": 133.867
+          },
+          "TerritoryId": 128,
+          "InteractionType": "AcceptQuest"
+        }
+      ]
+    },
+    {
+      "Sequence": 1,
+      "Steps": [
+        {
+          "DataId": 1054680,
+          "Position": {
+            "X": 3.22204,
+            "Y": 39.5176,
+            "Z": 17.8266
+          },
+          "TerritoryId": 128,
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotTargetable": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "Sequence": 2,
+      "Steps": [
+        {
+          "Position": {
+            "X": -58.01376,
+            "Y": 42,
+            "Z": -132.06075
+          },
+          "TerritoryId": 128,
+          "InteractionType": "WalkTo"
+        },
+        {
+          "DataId": 1054685,
+          "Position": {
+            "X": -74.4638,
+            "Y": 41.9935,
+            "Z": -172.377
+          },
+          "TerritoryId": 128,
+          "InteractionType": "Interact"
+        },
+        {
+          "TerritoryId": 128,
+          "InteractionType": "None",
+          "TargetTerritoryId": 129,
+          "AethernetShortcut": [
+            "[Limsa Lominsa] Culinarians' Guild",
+            "[Limsa Lominsa] Hawkers' Alley"
+          ]
+        },
+        {
+          "DataId": 1054686,
+          "Position": {
+            "X": -180.89569,
+            "Y": 17,
+            "Z": 44.87671
+          },
+          "TerritoryId": 129,
+          "InteractionType": "Interact"
+        },
+        {
+          "Position": {
+            "X": -212.38899,
+            "Y": 15.999002,
+            "Z": 49.240665
+          },
+          "TerritoryId": 129,
+          "InteractionType": "WalkTo"
+        },
+        {
+          "TerritoryId": 129,
+          "InteractionType": "None",
+          "TargetTerritoryId": 129,
+          "AethernetShortcut": [
+            "[Limsa Lominsa] Hawkers' Alley",
+            "[Limsa Lominsa] Fishermen's Guild"
+          ]
+        },
+        {
+          "DataId": 1054684,
+          "Position": {
+            "X": -143.8468,
+            "Y": 4,
+            "Z": 199.57275
+          },
+          "TerritoryId": 129,
+          "InteractionType": "Interact"
+        }
+      ]
+    },
+    {
+      "Sequence": 3,
+      "Steps": [
+        {
+          "Position": {
+            "X": -180.42033,
+            "Y": 4,
+            "Z": 182.94003
+          },
+          "TerritoryId": 129,
+          "InteractionType": "WalkTo"
+        },
+        {
+          "TerritoryId": 129,
+          "TargetTerritoryId": 128,
+          "InteractionType": "None",
+          "AethernetShortcut": [
+            "[Limsa Lominsa] Fishermen's Guild",
+            "[Limsa Lominsa] The Aftcastle"
+          ]
+        },
+        {
+          "DataId": 1054687,
+          "Position": {
+            "X": 3.8909912,
+            "Y": 39.517555,
+            "Z": 18.478638
+          },
+          "TerritoryId": 128,
+          "InteractionType": "Interact",
+          "DialogueChoices": [
+            {
+              "Type": "List",
+              "Prompt": "TEXT_FESNYX301_05377_Q1_000_000",
+              "Answer": "TEXT_FESNYX301_05377_A1_000_000"
+            },
+            {
+              "Type": "List",
+              "Prompt": "TEXT_FESNYX301_05377_Q1_000_000",
+              "Answer": "TEXT_FESNYX301_05377_A1_000_001"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Sequence": 255,
+      "Steps": [
+        {
+          "DataId": 1054689,
+          "Position": {
+            "X": 17.1968,
+            "Y": 45.656,
+            "Z": 133.867
+          },
+          "TerritoryId": 128,
+          "InteractionType": "CompleteQuest"
+        }
+      ]
+    }
+  ]
+}

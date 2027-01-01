@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Questionable.Controller.Steps.Common;
+using Questionable.Model.Common;
 using Questionable.Model.Questing;
 namespace Questionable.Controller.Steps.Interactions;
 
@@ -16,8 +18,11 @@ internal static class ActionStep
             if (!step.Action.HasValue)
                 throw new ArgumentNullException(nameof(step.Action));
 
-            ITask task = OnObject(step.DataId, quest, step.Action.Value, step.CompletionQuestVariablesFlags);
-            if (step.Action.Value.RequiresMount())
+            ITask task = step.LandOnMount == true
+                ? new UseOnObject(step.DataId, quest, step.Action.Value, step.CompletionQuestVariablesFlags,
+                    LandOnMount: true, GroundPosition: step.Position)
+                : OnObject(step.DataId, quest, step.Action.Value, step.CompletionQuestVariablesFlags);
+            if (step.Action.Value.RequiresMount() || step.LandOnMount == true)
                 return [task];
 
             return [new MountStep.UnmountTask(), task];
@@ -44,7 +49,9 @@ internal static class ActionStep
         EAction Action,
         List<QuestWorkValue?>? CompletionQuestVariablesFlags,
         bool IgnoreResult = false,
-        float Timeout = 0.5f) : ITask
+        float Timeout = 0.5f,
+        bool LandOnMount = false,
+        Vector3? GroundPosition = null) : ITask
     {
         public bool ShouldRedoOnInterrupt() => true;
         public override string ToString() => $"Action({Action})";
@@ -53,12 +60,27 @@ internal static class ActionStep
     internal sealed class UseOnObjectExecutor
     (
         GameFunctions gameFunctions,
+        ICondition condition,
+        IObjectTable objectTable,
+        MovementController movementController,
         ILogger<UseOnObject> logger) : TaskExecutor<UseOnObject>
     {
         private DateTime _continueAt = DateTime.MinValue;
         private bool _usedAction;
+        private bool _castStarted;
+        private DateTime _nextLandingAttemptAt = DateTime.MinValue;
+        private DateTime _lastStatusLogAt = DateTime.MinValue;
+        private DateTime? _groundedSince;
 
         protected override bool Start()
+        {
+            if (Task.LandOnMount)
+                return true;
+
+            return TryStartCast();
+        }
+
+        private bool TryStartCast()
         {
             if (Task.DataId != null)
             {
@@ -103,6 +125,16 @@ internal static class ActionStep
 
         public override ETaskResult Update()
         {
+            if (Task.LandOnMount && !_castStarted)
+            {
+                if (!EnsureMountedAndLanded())
+                    return ETaskResult.StillRunning;
+
+                _castStarted = true;
+                TryStartCast();
+                return ETaskResult.StillRunning;
+            }
+
             if (DateTime.Now <= _continueAt)
                 return ETaskResult.StillRunning;
             logger.LogTrace($"update _usedAction: {_usedAction}");
@@ -115,9 +147,21 @@ internal static class ActionStep
                 {
                     IGameObject? gameObject = gameFunctions.FindObjectByDataId(Task.DataId.Value);
                     if (gameObject == null || !gameObject.IsTargetable)
+                    {
+                        if (Task.LandOnMount)
+                            LogStatusThrottled(
+                                "Cannot use {0} yet: gameObjectFound={1}, targetable={2}, mounted={3}, inFlight={4}, normal={5}",
+                                Task.Action, gameObject != null, gameObject?.IsTargetable ?? false,
+                                condition[ConditionFlag.Mounted], condition[ConditionFlag.InFlight],
+                                condition[ConditionFlag.NormalConditions]);
                         return ETaskResult.StillRunning;
+                    }
 
                     _usedAction = gameFunctions.UseAction(gameObject, Task.Action);
+                    if (!_usedAction && Task.LandOnMount)
+                        LogStatusThrottled(
+                            "UseAction returned false for {0} (status check failed); playerPos={1}, objPos={2}, mounted={3}",
+                            Task.Action, objectTable[0]?.Position.ToString() ?? "-", gameObject.Position, condition[ConditionFlag.Mounted]);
                     _continueAt = DateTime.Now.AddSeconds(Task.Timeout);
                 }
                 else
@@ -141,6 +185,66 @@ internal static class ActionStep
             }
 
             return ETaskResult.TaskComplete;
+        }
+
+        private bool EnsureMountedAndLanded()
+        {
+            bool mounted = condition[ConditionFlag.Mounted];
+            bool inFlight = condition[ConditionFlag.InFlight];
+
+            if (!mounted)
+            {
+                _groundedSince = null;
+                LogStatusThrottled("Expected to be on mount for {0}, but not mounted; waiting", Task.Action);
+                return false;
+            }
+
+            if (inFlight)
+            {
+                _groundedSince = null;
+                if (!movementController.IsPathfinding && !movementController.IsPathRunning &&
+                    DateTime.Now >= _nextLandingAttemptAt)
+                {
+                    Vector3? groundTarget = Task.GroundPosition ?? objectTable[0]?.Position;
+                    if (groundTarget == null)
+                        return false;
+
+                    Vector3? playerPos = objectTable[0]?.Position;
+                    if (playerPos == null)
+                        return false;
+
+                    // Steer straight down below ground level via direct fly input (no navmesh snap that stops 0.25m above floor),
+                    // and stop as soon as the mount touches down (InFlight becomes false).
+                    Vector3 pushTarget = new(playerPos.Value.X, groundTarget.Value.Y - 2f, playerPos.Value.Z);
+                    _nextLandingAttemptAt = DateTime.Now.AddSeconds(3);
+                    logger.LogInformation(
+                        "{Message}", _LF("Descending mount straight down for {0} to {1} (keeping mount)", Task.Action, pushTarget));
+                    movementController.NavigateTo(EMovementType.Landing, Task.DataId, [pushTarget],
+                        new MovementController.NavigationOptions
+                        {
+                            Fly = true,
+                            Sprint = false,
+                            StopDistance = 0.5f,
+                            VerticalStopDistance = 1.5f,
+                            Land = false
+                        });
+                }
+
+                return false;
+            }
+
+            // Note: ConditionFlag.NormalConditions is false while mounted even on the ground, so do not require it.
+            _groundedSince ??= DateTime.Now;
+            return DateTime.Now - _groundedSince >= TimeSpan.FromSeconds(0.5);
+        }
+
+        private void LogStatusThrottled(string message, params object[] args)
+        {
+            if (DateTime.Now - _lastStatusLogAt < TimeSpan.FromSeconds(2))
+                return;
+
+            _lastStatusLogAt = DateTime.Now;
+            logger.LogInformation("{Message}", _LF(message, args));
         }
 
         public override bool ShouldInterruptOnDamage() => true;

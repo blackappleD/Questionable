@@ -96,7 +96,9 @@ internal static class Interact
                 step.PickUpItemId,
                 step.TaxiStandId,
                 step.SkipConditions?.StepIf,
-                step.CompletionQuestVariablesFlags);
+                step.CompletionQuestVariablesFlags,
+                step.TargetTerritoryId,
+                step.Position);
         }
     }
 
@@ -109,7 +111,9 @@ internal static class Interact
         uint? PickUpItemId = null,
         uint? TaxiStandId = null,
         SkipStepConditions? SkipConditions = null,
-        List<QuestWorkValue?>? CompletionQuestVariablesFlags = null) : ITask
+        List<QuestWorkValue?>? CompletionQuestVariablesFlags = null,
+        uint? TargetTerritoryId = null,
+        Vector3? Position = null) : ITask
     {
         public List<QuestWorkValue?> CompletionQuestVariablesFlags { get; } = CompletionQuestVariablesFlags ?? [];
 
@@ -133,6 +137,8 @@ internal static class Interact
         IObjectTable objectTable,
         ClassJobUtils classJobUtils,
         QuestController questController,
+        IClientState clientState,
+        MovementController movementController,
         //DalamudInitializer dalamudInitializer,
         ILogger<DoInteract> logger)
         : TaskExecutor<Task>, IConditionChangeAware
@@ -144,6 +150,9 @@ internal static class Interact
         private bool _reportedGameObjNull;
         private bool _reportedWrongJob;
         private ushort _unequipItem;
+        private int _interactionAttempts;
+        private DateTime _noTargetSince = DateTime.MinValue;
+        private DateTime _nextApproachAt = DateTime.MinValue;
 
         /// <summary>
         ///     A slight delay when we think an interaction has ended, to make sure that we're processing "Action cancelled"
@@ -156,6 +165,16 @@ internal static class Interact
 
         public override ETaskResult Update()
         {
+            // Zone-transition interactions may enter BetweenAreas without OccupiedInEvent and without a cast, so
+            // reaching the target territory itself is proof that the interaction succeeded.
+            if (Task.TargetTerritoryId is { } targetTerritoryId && clientState.TerritoryType == targetTerritoryId)
+            {
+                if (movementController.IsPathfinding || movementController.IsPathRunning)
+                    movementController.Stop();
+                logger.LogInformation("{Message}", _LF("Reached target territory {0} for interaction {1}", targetTerritoryId, Task.DataId));
+                return ETaskResult.TaskComplete;
+            }
+
             // While in combat the game rejects interactions, and forcing the target onto the quest object would
             // leave the target on the NPC while the enemies keep hitting us (and the interaction would be
             // treated as completed without ever happening). Resolve the fight first; the interrupted step is
@@ -246,7 +265,15 @@ internal static class Interact
             else if (ProgressContext != null)
             {
                 if (ProgressContext.WasInterrupted())
+                {
+                    // A stuck WasInterrupted() context never clears by itself while we keep returning here, which
+                    // previously blocked any further interaction attempts forever.
+                    logger.LogInformation("{Message}", _LF("Interaction with {0} was interrupted, will retry", Task.DataId));
+                    ProgressContext = null;
+                    _interactionState = EInteractionState.None;
+                    _continueAt = DateTime.Now.AddSeconds(1);
                     return ETaskResult.StillRunning;
+                }
 
                 // started this, realised i don't have a good way to test it. in theory there's a way here to catch
                 // 'unable to execute command while x' and recover to retry the interact
@@ -282,6 +309,15 @@ internal static class Interact
                     _reportedGameObjNull = true;
                 }
 
+                if (_noTargetSince == DateTime.MinValue)
+                    _noTargetSince = DateTime.Now;
+
+                if (DateTime.Now - _noTargetSince > TimeSpan.FromSeconds(30))
+                    throw new TaskException(
+                        _LF("Game object {0} still not found after 30s in territory {1}",
+                            Task.DataId, clientState.TerritoryType));
+
+                TryApproachTarget(null);
                 return ETaskResult.StillRunning;
             }
 
@@ -397,11 +433,27 @@ internal static class Interact
             bool hasAnyMarker = HasAnyMarker(gameObject);
             if (!isTargetable || !hasAnyMarker)
             {
+                if (_noTargetSince == DateTime.MinValue)
+                    _noTargetSince = DateTime.Now;
+
+                if (DateTime.Now - _noTargetSince > TimeSpan.FromSeconds(30))
+                    throw new TaskException(
+                        _LF("Object {0} not targetable for 30s (isTargetable={1}, hasAnyMarker={2}, distance={3:F1})",
+                            Task.DataId, isTargetable, hasAnyMarker,
+                            Vector3.Distance(objectTable[0]?.Position ?? gameObject.Position, gameObject.Position)));
+
+                if (!isTargetable)
+                    TryApproachTarget(gameObject);
+
                 if (EzThrottler.Throttle("skipTarget", miliseconds: 1000))
                     logger.LogDebug($"IsTargetable: {isTargetable} / HasAnyMarker: {hasAnyMarker}");
                 return ETaskResult.StillRunning;
             }
 
+            if (movementController.IsPathfinding || movementController.IsPathRunning)
+                return ETaskResult.StillRunning;
+
+            _noTargetSince = DateTime.MinValue;
             TriggerInteraction(gameObject);
             return ETaskResult.StillRunning;
         }
@@ -427,13 +479,21 @@ internal static class Interact
         {
             InteractionType = Task.InteractionType;
             _interactionState = EInteractionState.None;
-
+            ProgressContext = null;
+            _interactionAttempts = 0;
+            _noTargetSince = DateTime.MinValue;
+            _nextApproachAt = DateTime.MinValue;
             _needsFacing = true;
+
             IGameObject? gameObject = gameFunctions.FindObjectByDataId(Task.DataId);
             if (gameObject == null)
             {
-                logger.LogWarning("No game object with dataId {DataId}", Task.DataId);
-                return false;
+                // Returning false here skips the task permanently in MiniTaskController, leaving any following
+                // WaitForTerritory hanging because nobody clicked the door. Keep the task and approach in Update.
+                logger.LogWarning("{Message}", _LF("No game object with dataId {0} yet at start, will approach in Update", Task.DataId));
+                if (condition[ConditionFlag.Mounted])
+                    _needsUnmount = true;
+                return true;
             }
 
             if (!gameObject.IsTargetable && Task.SkipConditions is { Never: false, NotTargetable: true })
@@ -443,22 +503,51 @@ internal static class Interact
                 return false;
             }
 
-            // this is only relevant for followers on quests
-            if (!gameObject.IsTargetable && condition[ConditionFlag.Mounted] &&
+            // Doors and zone-transition objects reject interactions while mounted (and don't auto-dismount like NPCs).
+            if (condition[ConditionFlag.Mounted] &&
+                (Task.TargetTerritoryId != null || gameObject.ObjectKind == ObjectKind.EventObj || !gameObject.IsTargetable) &&
                 gameObject.ObjectKind != ObjectKind.GatheringPoint)
             {
                 logger.LogInformation("Preparing interaction for {DataId} by unmounting", Task.DataId);
                 _needsUnmount = true;
-                gameFunctions.Unmount();
-                _continueAt = DateTime.Now.AddSeconds(1);
                 return true;
             }
 
             return true;
         }
 
+        private void TryApproachTarget(IGameObject? gameObject)
+        {
+            if (DateTime.Now < _nextApproachAt || movementController.IsPathfinding || movementController.IsPathRunning)
+                return;
+
+            Vector3? targetPos = gameObject?.Position ?? Task.Position;
+            if (targetPos == null)
+                return;
+
+            float stopDistance = gameObject?.ObjectKind == ObjectKind.EventNpc ? 2.5f : 1.5f;
+            logger.LogInformation("{Message}", _LF("Approaching {0} to get into interaction range", Task.DataId));
+            movementController.NavigateTo(EMovementType.Quest, Task.DataId, targetPos.Value,
+                new MovementController.NavigationOptions { StopDistance = stopDistance, Fly = false });
+            _nextApproachAt = DateTime.Now.AddSeconds(6);
+        }
+
         private void TriggerInteraction(IGameObject gameObject)
         {
+            if (_interactionAttempts >= 20)
+                throw new TaskException(
+                    _LF("Interaction with {0} did not take effect after {1} attempts (mounted={2}, territory={3}, position={4})",
+                        Task.DataId, _interactionAttempts, condition[ConditionFlag.Mounted],
+                        clientState.TerritoryType, objectTable[0]?.Position.ToString() ?? "-"));
+
+            if (condition[ConditionFlag.Mounted] && gameObject.ObjectKind == ObjectKind.EventObj)
+            {
+                _needsUnmount = true;
+                _continueAt = DateTime.Now.AddSeconds(1);
+                return;
+            }
+
+            _interactionAttempts++;
             ProgressContext =
                 InteractionProgressContext.FromActionUseOrDefault(() =>
                 {
@@ -468,7 +557,7 @@ internal static class Interact
                         _interactionState = EInteractionState.None;
                     return _interactionState != EInteractionState.None;
                 });
-            _continueAt = DateTime.Now.AddSeconds(0.5);
+            _continueAt = DateTime.Now.AddSeconds(2);
         }
 
         private unsafe bool HasAnyMarker(IGameObject gameObject)

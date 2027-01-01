@@ -52,6 +52,13 @@ public sealed class QuestStep
     public bool? Mount { get; set; }
     public bool? Fly { get; set; }
     public bool? Land { get; set; }
+
+    /// <summary>
+    ///     For mount actions that must be cast while mounted and on the ground: land the mount without dismounting
+    ///     and wait until grounded before using the action. Opt-in per step; default behavior is unchanged.
+    /// </summary>
+    public bool? LandOnMount { get; set; }
+
     public bool? Sprint { get; set; }
     public bool? IgnoreDistanceToObject { get; set; }
     public bool? RestartNavigationIfCancelled { get; set; }

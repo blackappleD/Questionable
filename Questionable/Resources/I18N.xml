@@ -8875,4 +8875,116 @@
     <Value lang="zh-cn">使用任务道具后无法恢复战斗。</Value>
     <Value lang="zh-tw">使用任務道具後無法恢復戰鬥。</Value>
   </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/ActionStep.cs -->
+    <Key>Cannot use {0} yet: gameObjectFound={1}, targetable={2}, mounted={3}, inFlight={4}, normal={5}</Key>
+    <Value lang="en">Cannot use {0} yet: gameObjectFound={1}, targetable={2}, mounted={3}, inFlight={4}, normal={5}</Value>
+    <Value lang="zh-cn">暂时无法使用 {0}。找到目标={1}，可选中={2}，骑乘中={3}，飞行中={4}，通常状态={5}。</Value>
+    <Value lang="zh-tw">暫時無法使用 {0}。找到目標={1}，可選取={2}，騎乘中={3}，飛行中={4}，一般狀態={5}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/ActionStep.cs -->
+    <Key>UseAction returned false for {0} (status check failed); playerPos={1}, objPos={2}, mounted={3}</Key>
+    <Value lang="en">UseAction returned false for {0} (status check failed); playerPos={1}, objPos={2}, mounted={3}</Value>
+    <Value lang="zh-cn">使用 {0} 时状态检查失败。角色位置={1}，目标位置={2}，骑乘中={3}。</Value>
+    <Value lang="zh-tw">使用 {0} 時狀態檢查失敗。角色位置={1}，目標位置={2}，騎乘中={3}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/ActionStep.cs -->
+    <Key>Expected to be on mount for {0}, but not mounted; waiting</Key>
+    <Value lang="en">Expected to be on mount for {0}, but not mounted; waiting</Value>
+    <Value lang="zh-cn">使用 {0} 需要骑乘坐骑，正在等待上坐骑。</Value>
+    <Value lang="zh-tw">使用 {0} 需要騎乘坐騎，正在等待上坐騎。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/ActionStep.cs -->
+    <Key>Descending mount straight down for {0} to {1} (keeping mount)</Key>
+    <Value lang="en">Descending mount straight down for {0} to {1} (keeping mount)</Value>
+    <Value lang="zh-cn">准备使用 {0}，正骑乘坐骑垂直下降至 {1}，落地后保持骑乘。</Value>
+    <Value lang="zh-tw">準備使用 {0}，正騎乘坐騎垂直下降至 {1}，落地後保持騎乘。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Reached target territory {0} for interaction {1}</Key>
+    <Value lang="en">Reached target territory {0} for interaction {1}</Value>
+    <Value lang="zh-cn">已通过与 {1} 交互到达目标区域 {0}。</Value>
+    <Value lang="zh-tw">已透過與 {1} 互動抵達目標區域 {0}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Interaction with {0} was interrupted, will retry</Key>
+    <Value lang="en">Interaction with {0} was interrupted, will retry</Value>
+    <Value lang="zh-cn">与 {0} 的交互中断，将重试。</Value>
+    <Value lang="zh-tw">與 {0} 的互動中斷，將重試。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Game object {0} still not found after 30s in territory {1}</Key>
+    <Value lang="en">Game object {0} still not found after 30s in territory {1}</Value>
+    <Value lang="zh-cn">已在区域 {1} 等待 30 秒，仍未找到目标 {0}。</Value>
+    <Value lang="zh-tw">已在區域 {1} 等待 30 秒，仍未找到目標 {0}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Object {0} not targetable for 30s (isTargetable={1}, hasAnyMarker={2}, distance={3:F1})</Key>
+    <Value lang="en">Object {0} not targetable for 30s (isTargetable={1}, hasAnyMarker={2}, distance={3:F1})</Value>
+    <Value lang="zh-cn">等待 30 秒后仍无法与目标 {0} 交互（可选中={1}，有标记={2}，距离={3:F1}）。</Value>
+    <Value lang="zh-tw">等待 30 秒後仍無法與目標 {0} 互動（可選取={1}，有標記={2}，距離={3:F1}）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>No game object with dataId {0} yet at start, will approach in Update</Key>
+    <Value lang="en">No game object with dataId {0} yet at start, will approach in Update</Value>
+    <Value lang="zh-cn">开始交互时未找到目标 {0}，将尝试靠近。</Value>
+    <Value lang="zh-tw">開始互動時未找到目標 {0}，將嘗試靠近。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Approaching {0} to get into interaction range</Key>
+    <Value lang="en">Approaching {0} to get into interaction range</Value>
+    <Value lang="zh-cn">正在靠近目标 {0}，以进入交互范围。</Value>
+    <Value lang="zh-tw">正在靠近目標 {0}，以進入互動範圍。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Interactions/Interact.cs -->
+    <Key>Interaction with {0} did not take effect after {1} attempts (mounted={2}, territory={3}, position={4})</Key>
+    <Value lang="en">Interaction with {0} did not take effect after {1} attempts (mounted={2}, territory={3}, position={4})</Value>
+    <Value lang="zh-cn">尝试 {1} 次后，与目标 {0} 的交互仍未生效（骑乘中={2}，区域={3}，位置={4}）。</Value>
+    <Value lang="zh-tw">嘗試 {1} 次後，與目標 {0} 的互動仍未生效（騎乘中={2}，區域={3}，位置={4}）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Shared/AethernetShortcut.cs -->
+    <Key>Using lifestream to teleport to {0} (attempt {1})</Key>
+    <Value lang="en">Using lifestream to teleport to {0} (attempt {1})</Value>
+    <Value lang="zh-cn">正在使用 Lifestream 传送至 {0}（第 {1} 次尝试）。</Value>
+    <Value lang="zh-tw">正在使用 Lifestream 傳送至 {0}（第 {1} 次嘗試）。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Shared/AethernetShortcut.cs -->
+    <Key>Lifestream teleport to {0} threw an exception</Key>
+    <Value lang="en">Lifestream teleport to {0} threw an exception</Value>
+    <Value lang="zh-cn">使用 Lifestream 传送至 {0} 时发生异常。</Value>
+    <Value lang="zh-tw">使用 Lifestream 傳送至 {0} 時發生異常。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Shared/AethernetShortcut.cs -->
+    <Key>Lifestream teleport to {0} was rejected</Key>
+    <Value lang="en">Lifestream teleport to {0} was rejected</Value>
+    <Value lang="zh-cn">Lifestream 拒绝了传送至 {0} 的请求。</Value>
+    <Value lang="zh-tw">Lifestream 拒絕了傳送至 {0} 的請求。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Shared/AethernetShortcut.cs -->
+    <Key>Aethernet teleport to {0} did not arrive after {1} attempts</Key>
+    <Value lang="en">Aethernet teleport to {0} did not arrive after {1} attempts</Value>
+    <Value lang="zh-cn">已尝试通过以太之网传送 {1} 次，仍未到达 {0}。</Value>
+    <Value lang="zh-tw">已嘗試透過乙太之網傳送 {1} 次，仍未抵達 {0}。</Value>
+  </Entry>
+  <Entry>
+    <!-- Found in: ../Questionable/Controller/Steps/Shared/AethernetShortcut.cs -->
+    <Key>Aethernet teleport to {0} did not complete, retrying Lifestream</Key>
+    <Value lang="en">Aethernet teleport to {0} did not complete, retrying Lifestream</Value>
+    <Value lang="zh-cn">通过以太之网传送至 {0} 未完成，正在用 Lifestream 重试。</Value>
+    <Value lang="zh-tw">透過乙太之網傳送至 {0} 未完成，正在用 Lifestream 重試。</Value>
+  </Entry>
 </I18N>

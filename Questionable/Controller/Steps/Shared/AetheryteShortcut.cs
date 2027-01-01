@@ -45,7 +45,9 @@ internal static class AetheryteShortcut
                         yield return new MoveTask(
                             TerritoryId: 140,
                             Destination: new(-480.9181f, 18.00103f, -386.862f));
-                        yield return new Interact.Task(2001711, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2001711, quest, EInteractionType.Interact,
+                            TargetTerritoryId: 212,
+                            Position: new Vector3(-480.9181f, 18.00103f, -386.862f));
                     }
                     // if target position is in the solar, and we're either not in the territory yet or are not in the solar, interact to enter
                     if (step.Position != null && matchesCondition(EExtraSkipCondition.WakingSandsSolar, step.Position.Value) &&
@@ -55,7 +57,8 @@ internal static class AetheryteShortcut
                             TerritoryId: 212,
                             Destination: new(23.23944f, 2.090454f, -0.015319824f),
                             Sprint: true);
-                        yield return new Interact.Task(2001715, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2001715, quest, EInteractionType.Interact,
+                            Position: new Vector3(23.23944f, 2.090454f, -0.015319824f));
                     }
                     // if target is *not* in Solar and we are there, interact to leave
                     if (step.Position != null && !matchesCondition(EExtraSkipCondition.WakingSandsSolar, step.Position.Value) &&
@@ -65,7 +68,8 @@ internal static class AetheryteShortcut
                             TerritoryId: 212,
                             Destination: new(25.497803f, 2.090454f, -0.015319824f),
                             Sprint: true);
-                        yield return new Interact.Task(2001717, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2001717, quest, EInteractionType.Interact,
+                            Position: new Vector3(25.497803f, 2.090454f, -0.015319824f));
                     }
                 }
                 else if (step.TerritoryId == 351) // Rising Stones
@@ -79,7 +83,9 @@ internal static class AetheryteShortcut
                             TerritoryId: 156,
                             Destination: new(21.133728f, 22.323914f, -631.281f),
                             Sprint: true);
-                        yield return new Interact.Task(2002881, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2002881, quest, EInteractionType.Interact,
+                            TargetTerritoryId: 351,
+                            Position: new Vector3(21.133728f, 22.323914f, -631.281f));
                         yield return new WaitAtEnd.WaitForTerritory(351);
                     }
                     // if target is in Solar and we are not currently there, interact to get there
@@ -90,7 +96,8 @@ internal static class AetheryteShortcut
                          TerritoryId: 351,
                          Destination: new(-0.015319824f, -1.0223389f, -26.779602f),
                             Sprint: true);
-                        yield return new Interact.Task(2002878, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2002878, quest, EInteractionType.Interact,
+                            Position: new Vector3(-0.015319824f, -1.0223389f, -26.779602f));
                     }
                     // if target is *not* in Solar and we are there, interact to leave
                     if (step.Position != null && !matchesCondition(EExtraSkipCondition.RisingStonesSolar, step.Position.Value) &&
@@ -100,7 +107,8 @@ internal static class AetheryteShortcut
                             TerritoryId: 351,
                             Destination: new(-0.015319824f, -1.0223389f, -29.251587f),
                             Sprint: true);
-                        yield return new Interact.Task(2002880, quest, EInteractionType.Interact);
+                        yield return new Interact.Task(2002880, quest, EInteractionType.Interact,
+                            Position: new Vector3(-0.015319824f, -1.0223389f, -29.251587f));
                     }
                 }
 
