@@ -57,7 +57,12 @@
             "Z": -172.377
           },
           "TerritoryId": 128,
-          "InteractionType": "Interact"
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotTargetable": true
+            }
+          }
         },
         {
           "TerritoryId": 128,
@@ -66,7 +71,20 @@
           "AethernetShortcut": [
             "[Limsa Lominsa] Culinarians' Guild",
             "[Limsa Lominsa] Hawkers' Alley"
-          ]
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "NearPosition": {
+                "Position": {
+                  "X": -213.61108,
+                  "Y": 16.739136,
+                  "Z": 51.80432
+                },
+                "TerritoryId": 129,
+                "MaximumDistance": 50
+              }
+            }
+          }
         },
         {
           "DataId": 1054686,
@@ -76,7 +94,12 @@
             "Z": 44.87671
           },
           "TerritoryId": 129,
-          "InteractionType": "Interact"
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotTargetable": true
+            }
+          }
         },
         {
           "Position": {
@@ -94,7 +117,20 @@
           "AethernetShortcut": [
             "[Limsa Lominsa] Hawkers' Alley",
             "[Limsa Lominsa] Fishermen's Guild"
-          ]
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "NearPosition": {
+                "Position": {
+                  "X": -179.40033,
+                  "Y": 4.8065186,
+                  "Z": 182.97095
+                },
+                "TerritoryId": 129,
+                "MaximumDistance": 50
+              }
+            }
+          }
         },
         {
           "DataId": 1054684,
@@ -104,7 +140,12 @@
             "Z": 199.57275
           },
           "TerritoryId": 129,
-          "InteractionType": "Interact"
+          "InteractionType": "Interact",
+          "SkipConditions": {
+            "StepIf": {
+              "NotTargetable": true
+            }
+          }
         }
       ]
     },
@@ -149,7 +190,12 @@
               "Prompt": "TEXT_FESNYX301_05377_Q1_000_000",
               "Answer": "TEXT_FESNYX301_05377_A1_000_001"
             }
-          ]
+          ],
+          "SkipConditions": {
+            "StepIf": {
+              "NotTargetable": true
+            }
+          }
         }
       ]
     },
